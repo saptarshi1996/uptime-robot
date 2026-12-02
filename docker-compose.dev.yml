@@ -1,0 +1,22 @@
+x-dev: &dev
+  build:
+    context: .
+    target: dev
+  develop:
+    watch:
+      - { action: sync, path: ./src, target: /app/src, ignore: [generated/] }
+      - { action: rebuild, path: ./package.json }
+      - { action: rebuild, path: ./prisma }
+      - { action: rebuild, path: ./prisma.config.ts }
+
+services:
+  migrate:
+    build:
+      context: .
+      target: dev
+  api:
+    <<: *dev
+    command: ["npx", "tsx", "watch", "src/server.ts"]
+  worker:
+    <<: *dev
+    command: ["npx", "tsx", "watch", "src/worker.ts"]

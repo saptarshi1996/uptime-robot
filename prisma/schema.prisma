@@ -1,0 +1,98 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum MonitorStatus {
+  PENDING
+  UP
+  DOWN
+  PAUSED
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  tokens          Token[]
+  sessions        Session[]
+  monitors        Monitor[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+model Token {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      TokenType
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+
+  @@unique([userId, type])
+}
+
+model Monitor {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  url             String
+  intervalSeconds Int           @default(60)
+  timeoutMs       Int           @default(10000)
+  status          MonitorStatus @default(PENDING)
+  failureCount    Int           @default(0)
+  sslExpiresAt    DateTime?     @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  checks          Check[]
+  incidents       Incident[]
+
+  @@index([userId])
+}
+
+model Check {
+  id          BigInt   @id @default(autoincrement())
+  monitorId   String
+  monitor     Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  checkedAt   DateTime @default(now()) @db.Timestamptz(3)
+  up          Boolean
+  statusCode  Int?
+  error       String?
+  dnsMs       Int?
+  tcpMs       Int?
+  tlsMs       Int?
+  firstByteMs Int?
+  downloadMs  Int?
+  totalMs     Int?
+
+  @@index([monitorId, checkedAt])
+}
+
+model Incident {
+  id         String    @id @default(uuid())
+  monitorId  String
+  monitor    Monitor   @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  startedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  resolvedAt DateTime? @db.Timestamptz(3)
+  cause      String?
+
+  @@index([monitorId, startedAt])
+}
