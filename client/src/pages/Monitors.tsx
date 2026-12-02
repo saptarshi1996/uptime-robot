@@ -1,0 +1,64 @@
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMonitors } from '../api/sample'
+import { MonitorDialog } from '../components/MonitorDialog'
+import { PauseButton } from '../components/PauseButton'
+
+// check, warning triangle and pause, each as one SVG path
+const cards = [
+  { status: 'UP', label: 'Up', icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 12l3 3 5-6' },
+  { status: 'DOWN', label: 'Down', icon: 'M12 3 2 20h20zM12 10v4M12 17h.01' },
+  { status: 'PAUSED', label: 'Paused', icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM10 9v6M14 9v6' },
+]
+
+export function Monitors() {
+  const monitors = useMonitors()
+  const count = (status: string) => monitors.filter((m) => m.status === status).length
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [search, setSearch] = useState('')
+  const shown = monitors.filter((m) => `${m.name} ${m.url}`.toLowerCase().includes(search.toLowerCase()))
+
+  return (
+    <>
+      <div className="page-head"><div><h1>Monitors</h1><p className="page-sub">The websites and APIs being watched, and whether they are up.</p></div></div>
+      <div className="stats">
+        {cards.map(({ status, label, icon }) => (
+          <div className="panel stat" key={status}>
+            <div>
+              <div className="stat-label">{label}</div>
+              <div className="stat-value">{count(status)}</div>
+            </div>
+            <span className={`stat-icon ${status}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+            </span>
+          </div>
+        ))}
+      </div>
+      <section className="panel flush">
+        <div className="panel-head"><h2>All monitors</h2></div>
+        <div className="toolbar">
+          <input type="text" aria-label="Search monitors" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <button className="btn-primary" onClick={() => dialog.current?.showModal()}>+ Add monitor</button>
+        </div>
+        <div className="row row-head">
+          <span>Monitor</span>
+          <span>Status</span>
+          <span className="extra">Uptime 24h</span>
+          <span className="extra">Latency</span>
+          <span>Action</span>
+        </div>
+        {shown.map((m) => (
+          <div className="row" key={m.id}>
+            <Link className="row-link" to={`/monitors/${m.id}`}><b>{m.name}</b><small>{m.url}</small></Link>
+            <span className={`status ${m.status}`}>{m.status}</span>
+            <span className="extra">{m.uptime}%</span>
+            <span className="extra">{m.latencyMs === null ? '—' : `${m.latencyMs} ms`}</span>
+            <PauseButton monitor={m} />
+          </div>
+        ))}
+        {shown.length === 0 && <div className="empty">No monitors match your search.</div>}
+      </section>
+      <MonitorDialog ref={dialog} />
+    </>
+  )
+}
