@@ -11,7 +11,7 @@ Self-hosted uptime monitor, mostly run locally. See `README.md` for setup, comma
 
 Do not reopen these unless asked.
 
-- Express 5, not Fastify.
+- NestJS on its default Express adapter, not Fastify. Write everything the Nest way: no direct Express code or `app.use` middleware.
 - Prisma 7, not Drizzle. The `prisma` latest tag was an 8.0 release candidate, so stay on 7.
 - `got` for checks, for its timing phases.
 - PostgreSQL, not MySQL.
@@ -50,6 +50,7 @@ Do not reopen these unless asked.
 ## Code notes
 
 - Both packages are ESM. Backend imports need the `.js` extension.
+- Run the backend through the Nest CLI, not `tsx`: dependency injection needs decorator metadata.
 - Prisma client is generated into `src/generated/prisma` (not committed). The connection URL is in `prisma.config.ts`.
 - The one-open-incident index is hand-written SQL in the first migration. Check that later migrations do not drop it.
 - `.nvmrc` is Node 26 but the `Dockerfile` uses Node 24.

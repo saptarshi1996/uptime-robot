@@ -1,7 +1,15 @@
 x-app: &app
   build:
     context: .
-    target: prod
+    target: dev
+  develop:
+    watch:
+      - { action: sync, path: ./src, target: /app/src, ignore: [generated/] }
+      - { action: rebuild, path: ./package.json }
+      - { action: rebuild, path: ./tsconfig.json }
+      - { action: rebuild, path: ./nest-cli.json }
+      - { action: rebuild, path: ./prisma }
+      - { action: rebuild, path: ./prisma.config.ts }
   environment:
     DATABASE_URL: postgresql://uptime:uptime@postgres:5432/uptime
     REDIS_URL: redis://redis:6379
@@ -32,6 +40,7 @@ services:
 
   migrate:
     <<: *app
+    develop: {}
     command: ["npx", "prisma", "migrate", "deploy"]
     depends_on:
       postgres:
@@ -39,7 +48,7 @@ services:
 
   api:
     <<: *app
-    command: ["node", "dist/server.js"]
+    command: ["npm", "run", "dev:api"]
     restart: unless-stopped
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
@@ -48,7 +57,7 @@ services:
 
   worker:
     <<: *app
-    command: ["node", "dist/worker.js"]
+    command: ["npm", "run", "dev:worker"]
     restart: unless-stopped
     depends_on:
       migrate:

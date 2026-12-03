@@ -3,27 +3,45 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:api": "tsx watch src/server.ts",
-    "dev:worker": "tsx watch src/worker.ts",
-    "build": "prisma generate && tsc",
+    "setup": "npm install && npm --prefix client install && prisma generate && node -e \"const fs=require('fs');if(!fs.existsSync('.env'))fs.copyFileSync('.env.example','.env')\"",
+    "up": "docker-compose up --build --watch",
+    "down": "docker-compose down",
+    "logs": "docker-compose logs -f api worker",
+    "ps": "docker-compose ps",
+    "services": "docker-compose up -d postgres redis mailpit",
+    "dev:api": "nest start --watch",
+    "dev:worker": "nest start --watch --entryFile worker",
+    "dev:client": "npm --prefix client run dev",
+    "build": "prisma generate && nest build",
+    "build:client": "npm --prefix client run build",
     "typecheck": "tsc --noEmit",
+    "lint:client": "npm --prefix client run lint",
+    "check": "npm run typecheck && npm run build:client && npm run lint:client",
+    "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@nestjs/bullmq": "^12.0.2",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bullmq": "^6.7.10",
     "dotenv": "^18.0.10",
-    "express": "^5.3.0",
     "got": "^16.2.0",
+    "ioredis": "^6.1.1",
     "prisma": "^7.10.1",
-    "tsx": "^4.23.15",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
     "typescript": "^5.9.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6",
+    "@nestjs/cli": "^12.0.15",
     "@types/node": "^24.19.4"
   }
 }

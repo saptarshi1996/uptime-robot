@@ -10,4 +10,4 @@ RUN npm run build
 
 FROM build AS prod
 ENV NODE_ENV=production
-CMD ["node", "dist/server.js"]
+CMD ["node", "dist/main.js"]

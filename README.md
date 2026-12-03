@@ -8,7 +8,7 @@ Early. Nothing checks any website yet.
 
 | Part | State |
 |---|---|
-| Express API | `/api/health` only |
+| NestJS API | `/api/health` only |
 | Worker | Placeholder on the `checks` queue |
 | Database | Prisma schema and first migration written, **never applied** |
 | Docker Compose | Written, **never run** |
@@ -17,7 +17,7 @@ Early. Nothing checks any website yet.
 
 ## Stack
 
-- **Backend:** TypeScript (ESM), Express 5, Prisma 7, PostgreSQL 18, BullMQ with Redis 8, `got`, `zod`
+- **Backend:** TypeScript (ESM), NestJS 12 (on its default Express adapter), Prisma 7, PostgreSQL 18, BullMQ with Redis 8 (`ioredis`), `got`, `zod`
 - **Frontend:** React, Vite, React Router, Recharts, plain CSS (dark indigo theme)
 - **Email:** Nodemailer to Mailpit locally (planned)
 
@@ -26,10 +26,7 @@ Early. Nothing checks any website yet.
 Node version is in `.nvmrc`. Containers currently use Node 24.
 
 ```bash
-npm install
-npx prisma generate
-cp .env.example .env
-(cd client && npm install)
+npm run setup
 ```
 
 If `docker compose` is not available (Homebrew with Colima):
@@ -47,13 +44,13 @@ colima start
 Backend, from the project root:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build --watch
+npm run up
 ```
 
 Frontend, in a second terminal:
 
 ```bash
-cd client && npm run dev
+npm run dev:client
 ```
 
 | Service | Address |
@@ -68,13 +65,28 @@ Vite proxies `/api` to port 3000. A `migrate` service applies migrations before 
 
 ## Scripts
 
-| Where | Command | Does |
-|---|---|---|
-| root | `npm run typecheck` | Type check (run `npx prisma generate` first) |
-| root | `npm run build` | Generate Prisma client and compile to `dist/` |
-| root | `npm run db:migrate` | Create and apply a migration |
-| client | `npm run build` | Type check and bundle |
-| client | `npm run lint` | ESLint |
+Run from the project root.
+
+| Command | Does |
+|---|---|
+| `npm run setup` | Install both packages, generate the Prisma client, create `.env` if missing |
+| `npm run up` | Start the backend stack in watch mode |
+| `npm run down` | Stop the stack (data is kept) |
+| `npm run logs` | Follow API and worker logs |
+| `npm run ps` | List containers |
+| `npm run services` | Start only Postgres, Redis and Mailpit |
+| `npm run dev:api` | API on the host, watch mode |
+| `npm run dev:worker` | Worker on the host, watch mode |
+| `npm run dev:client` | Vite dev server |
+| `npm run build` | Generate Prisma client and compile to `dist/` |
+| `npm run build:client` | Type check and bundle the UI |
+| `npm run typecheck` | Type check the backend (needs the Prisma client) |
+| `npm run lint:client` | ESLint on the UI |
+| `npm run check` | Backend type check, UI build and lint |
+| `npm run db:generate` | Generate the Prisma client |
+| `npm run db:migrate` | Create and apply a migration |
+| `npm run db:deploy` | Apply existing migrations |
+| `npm run db:studio` | Browse the database |
 
 There are no tests yet.
 
@@ -82,11 +94,14 @@ There are no tests yet.
 
 ```
 src/                 backend
-  server.ts          API entry point
+  main.ts            API entry point
   worker.ts          worker entry point
-  app.ts             Express setup
-  config.ts          validated environment variables
-  db.ts              Prisma client
+  app.module.ts      API module
+  worker.module.ts   worker module
+  config.ts          environment variable validation
+  health/            health endpoint
+  checks/            check queue processor
+  prisma/            Prisma module and service
 prisma/              schema and migrations
 client/src/
   pages/             Auth, Monitors, MonitorDetail, Settings
