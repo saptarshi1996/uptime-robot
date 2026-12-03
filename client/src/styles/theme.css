@@ -250,3 +250,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .stat-icon.UP { color: #2dce89; }
 .stat-icon.DOWN { color: var(--err); }
 .stat-icon.PAUSED { color: var(--link); }
+
+.link-btn { padding: 0; border: 0; background: none; box-shadow: none; color: #fff; font: inherit; text-decoration: underline; cursor: pointer; }
+.link-btn:hover { border: 0; background: none; transform: none; }

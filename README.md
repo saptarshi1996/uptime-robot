@@ -8,18 +8,19 @@ Early. Nothing checks any website yet.
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health` only |
-| Worker | Placeholder on the `checks` queue |
-| Database | Prisma schema and first migration written, **never applied** |
-| Docker Compose | Written, **never run** |
-| UI | Screens built, running on **sample data** |
-| Auth, monitors, checks, alerts | Not built |
+| NestJS API | `/api/health` and `/api/auth/*` |
+| Worker | Sends email; placeholder on the `checks` queue |
+| Database | Prisma schema and first migration applied |
+| Docker Compose | Runs locally |
+| UI | Auth connected to the API; monitors still on **sample data** |
+| Auth | Register, verify, log in, log out, password reset |
+| Monitors, checks, alerts | Not built |
 
 ## Stack
 
 - **Backend:** TypeScript (ESM), NestJS 12 (on its default Express adapter), Prisma 7, PostgreSQL 18, BullMQ with Redis 8 (`ioredis`), `got`, `zod`
 - **Frontend:** React, Vite, React Router, Recharts, plain CSS (dark indigo theme)
-- **Email:** Nodemailer to Mailpit locally (planned)
+- **Email:** Nodemailer to Mailpit locally
 
 ## Setup
 
@@ -57,6 +58,7 @@ npm run dev:client
 |---|---|
 | UI | http://localhost:5173 |
 | API health | http://localhost:3000/api/health |
+| API docs (Swagger) | http://localhost:3000/api/docs |
 | Mailpit inbox | http://localhost:8025 |
 | Postgres | localhost:5432 (`uptime` / `uptime`, local only) |
 | Redis | localhost:6379 |
@@ -100,22 +102,26 @@ src/                 backend
   worker.module.ts   worker module
   config.ts          environment variable validation
   health/            health endpoint
+  auth/              accounts, sessions, tokens
+  mail/              email queue and sender
+  queue/             shared Redis connection
   checks/            check queue processor
   prisma/            Prisma module and service
 prisma/              schema and migrations
 client/src/
   pages/             Auth, Monitors, MonitorDetail, Settings
   components/        Shell, Breadcrumbs, MonitorDialog, PauseButton
+  api/auth.ts        auth API calls
   api/sample.ts      sample data, to be replaced by real API calls
   styles/theme.css   all styling
 ```
 
 ## Roadmap
 
-1. ~~Project setup, Compose, database~~ (written, needs a first run)
-2. Auth: register, login, logout, email verification, password reset
+1. ~~Project setup, Compose, database~~
+2. ~~Auth: register, login, logout, email verification, password reset~~
 3. Monitors, scheduled checks and timings
 4. Incidents and down/recovery emails
-5. Connect the UI to the API and remove the sample data (screens already built)
+5. Connect the rest of the UI to the API and remove the sample data (screens already built)
 
 Later: Slack/Discord alerts, SSL and domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages, hourly rollups.
