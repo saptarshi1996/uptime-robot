@@ -8,13 +8,14 @@ Early. Nothing checks any website yet.
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health` and `/api/auth/*` |
+| NestJS API | `/api/health`, `/api/auth/*` and `/api/monitors` (CRUD, no scheduling yet) |
 | Worker | Sends email; placeholder on the `checks` queue |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
 | UI | Auth connected to the API; monitors still on **sample data** |
 | Auth | Register, verify, log in, log out, password reset |
-| Monitors, checks, alerts | Not built |
+| Monitors | CRUD API with URL validation (SSRF); no scheduler yet |
+| Checks, alerts | Not built |
 
 ## Stack
 
@@ -105,7 +106,8 @@ src/                 backend
   auth/              accounts, sessions, tokens
   mail/              email queue and sender
   queue/             shared Redis connection
-  checks/            check queue processor
+  checks/            check queue processor, URL guard (SSRF)
+  monitors/          monitors CRUD API
   prisma/            Prisma module and service
 prisma/              schema and migrations
 client/src/

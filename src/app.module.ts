@@ -4,6 +4,7 @@ import { APP_PIPE } from "@nestjs/core";
 import { AuthModule } from "./auth/auth.module.js";
 import { validateEnv } from "./config.js";
 import { HealthController } from "./health/health.controller.js";
+import { MonitorsModule } from "./monitors/monitors.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { QueueModule } from "./queue/queue.module.js";
 
@@ -13,6 +14,7 @@ import { QueueModule } from "./queue/queue.module.js";
     PrismaModule,
     QueueModule,
     AuthModule,
+    MonitorsModule,
   ],
   controllers: [HealthController],
   providers: [
