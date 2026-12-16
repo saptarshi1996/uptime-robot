@@ -1,5 +1,6 @@
+import dns from "node:dns";
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { BlockList, isIP, type LookupFunction } from "node:net";
 
 export class UrlNotAllowedError extends Error {}
 
@@ -72,3 +73,23 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
   }
   return url;
 }
+
+/**
+ * DNS lookup for sockets: refuses to connect when the host resolves to a
+ * non-public address. This is the check that holds even if DNS changes after
+ * the URL was validated, and it applies to every redirect hop.
+ */
+export const safeLookup: LookupFunction = (hostname, options, callback) => {
+  dns.lookup(hostname, options, (error, address, family) => {
+    if (!error) {
+      const addresses = Array.isArray(address) ? address.map((entry) => entry.address) : [address];
+      if (addresses.some(isBlockedAddress)) {
+        error = Object.assign(new Error("Private and internal addresses are not allowed"), {
+          code: "EBLOCKED",
+        }) as NodeJS.ErrnoException;
+      }
+    }
+    // The callback type depends on options.all, which TypeScript cannot follow here.
+    (callback as (...args: unknown[]) => void)(error, address, family);
+  });
+};

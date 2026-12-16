@@ -4,18 +4,19 @@ A self-hosted uptime monitor, intended mainly for local use: add a URL, check it
 
 ## Status
 
-Early. Nothing checks any website yet.
+Early. Monitors are checked on a schedule; incidents and alert emails are not built yet.
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health`, `/api/auth/*` and `/api/monitors` (CRUD, no scheduling yet) |
-| Worker | Sends email; placeholder on the `checks` queue |
+| NestJS API | `/api/health`, `/api/auth/*` and `/api/monitors` (CRUD, pause, resume, timings) |
+| Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
 | UI | Auth connected to the API; monitors still on **sample data** |
 | Auth | Register, verify, log in, log out, password reset |
-| Monitors | CRUD API with URL validation (SSRF); no scheduler yet |
-| Checks, alerts | Not built |
+| Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
+| Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
+| Incidents, alerts | Not built |
 
 ## Stack
 
@@ -106,7 +107,7 @@ src/                 backend
   auth/              accounts, sessions, tokens
   mail/              email queue and sender
   queue/             shared Redis connection
-  checks/            check queue processor, URL guard (SSRF)
+  checks/            scheduler, probe, SSL expiry, queue processor, URL guard (SSRF)
   monitors/          monitors CRUD API
   prisma/            Prisma module and service
 prisma/              schema and migrations

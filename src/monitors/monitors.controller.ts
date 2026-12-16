@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -55,6 +56,30 @@ export class MonitorsController {
     @Body() body: UpdateMonitorDto,
   ) {
     return this.monitors.update(user, id, body);
+  }
+
+  @ApiOkResponse()
+  @ApiNotFoundResponse()
+  @Get(":id/timings")
+  timings(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.monitors.timings(user, id);
+  }
+
+  @ApiOkResponse()
+  @ApiNotFoundResponse()
+  @Post(":id/pause")
+  @HttpCode(200)
+  pause(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.monitors.pause(user, id);
+  }
+
+  @ApiOkResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  @Post(":id/resume")
+  @HttpCode(200)
+  resume(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.monitors.resume(user, id);
   }
 
   @ApiNoContentResponse()
