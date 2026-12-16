@@ -1,16 +1,17 @@
+import { useCallback } from 'react'
 import { Link, useLocation, useMatch } from 'react-router-dom'
-import { useMonitors } from '../api/sample'
+import { monitors, usePolled } from '../api/monitors'
 
 export function Breadcrumbs() {
-  const monitors = useMonitors()
   const { pathname } = useLocation()
   const id = useMatch('/monitors/:id')?.params.id
+  const { data: monitor, error } = usePolled(useCallback(() => (id ? monitors.get(id) : Promise.resolve(undefined)), [id]))
 
   let section = <>Monitors</>
   let page = 'Overview'
   if (id) {
     section = <Link to="/">Monitors</Link>
-    page = monitors.find((m) => m.id === id)?.name ?? 'Not found'
+    page = monitor?.name ?? (error ? 'Not found' : 'Loading…')
   } else if (pathname.startsWith('/settings')) {
     section = <>Account</>
     page = 'Settings'

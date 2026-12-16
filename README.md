@@ -12,7 +12,7 @@ Early. Monitors are checked on a schedule; incidents and alert emails are not bu
 | Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
-| UI | Auth connected to the API; monitors still on **sample data** |
+| UI | Auth and monitors connected to the API; the incident list is still **sample data** |
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
@@ -115,7 +115,8 @@ client/src/
   pages/             Auth, Monitors, MonitorDetail, Settings
   components/        Shell, Breadcrumbs, MonitorDialog, PauseButton
   api/auth.ts        auth API calls
-  api/sample.ts      sample data, to be replaced by real API calls
+  api/http.ts        shared fetch wrapper
+  api/monitors.ts    monitors API calls and polling hook
   styles/theme.css   all styling
 ```
 
@@ -123,8 +124,8 @@ client/src/
 
 1. ~~Project setup, Compose, database~~
 2. ~~Auth: register, login, logout, email verification, password reset~~
-3. Monitors, scheduled checks and timings
+3. ~~Monitors, scheduled checks and timings~~
 4. Incidents and down/recovery emails
-5. Connect the rest of the UI to the API and remove the sample data (screens already built)
+5. Connect the incident list to the API and remove the last sample data
 
 Later: Slack/Discord alerts, SSL and domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages, hourly rollups.

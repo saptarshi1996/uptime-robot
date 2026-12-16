@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMonitors } from '../api/sample'
+import { monitors as api, usePolled } from '../api/monitors'
 import { MonitorDialog } from '../components/MonitorDialog'
 import { PauseButton } from '../components/PauseButton'
 
@@ -12,7 +12,8 @@ const cards = [
 ]
 
 export function Monitors() {
-  const monitors = useMonitors()
+  const { data, error, reload } = usePolled(api.list)
+  const monitors = data ?? []
   const count = (status: string) => monitors.filter((m) => m.status === status).length
   const dialog = useRef<HTMLDialogElement>(null)
   const [search, setSearch] = useState('')
@@ -51,14 +52,17 @@ export function Monitors() {
           <div className="row" key={m.id}>
             <Link className="row-link" to={`/monitors/${m.id}`}><b>{m.name}</b><small>{m.url}</small></Link>
             <span className={`status ${m.status}`}>{m.status}</span>
-            <span className="extra">{m.uptime}%</span>
+            <span className="extra">{m.uptime === null ? '—' : `${m.uptime}%`}</span>
             <span className="extra">{m.latencyMs === null ? '—' : `${m.latencyMs} ms`}</span>
-            <PauseButton monitor={m} />
+            <PauseButton monitor={m} onChange={() => void reload()} />
           </div>
         ))}
-        {shown.length === 0 && <div className="empty">No monitors match your search.</div>}
+        {error && <div className="hint err" role="alert">{error}</div>}
+        {data && shown.length === 0 && (
+          <div className="empty">{monitors.length === 0 ? 'No monitors yet. Add one to start checking.' : 'No monitors match your search.'}</div>
+        )}
       </section>
-      <MonitorDialog ref={dialog} />
+      <MonitorDialog ref={dialog} onSaved={() => void reload()} />
     </>
   )
 }

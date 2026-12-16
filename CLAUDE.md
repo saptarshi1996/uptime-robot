@@ -5,7 +5,7 @@ Self-hosted uptime monitor, mostly run locally. See `README.md` for setup, comma
 ## Where we are
 
 - Next: step 4, incidents and down/recovery emails. Setup, auth, monitors and scheduled checks are done.
-- Monitor screens run on sample data (`client/src/api/sample.ts`, plus the incident row and SSL figure in `MonitorDetail.tsx`).
+- Monitor screens use the real API. Only the incident row in `MonitorDetail.tsx` is still sample data.
 
 ## Decisions already made
 
