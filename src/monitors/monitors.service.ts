@@ -117,6 +117,15 @@ export class MonitorsService {
     }));
   }
 
+  async incidents(user: AuthUser, id: string) {
+    await this.find(user, id);
+    return this.prisma.incident.findMany({
+      where: { monitorId: id },
+      orderBy: { startedAt: "desc" },
+      take: 20,
+    });
+  }
+
   private async find(user: AuthUser, id: string) {
     const monitor = await this.prisma.monitor.findFirst({ where: { id, userId: user.id } });
     if (!monitor) throw new NotFoundException("Monitor not found");

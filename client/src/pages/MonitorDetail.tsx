@@ -13,10 +13,18 @@ const phases = [
   ['download', 'Download', '#f5658c'],
 ]
 
+function duration(ms: number) {
+  const minutes = Math.max(1, Math.round(ms / 60_000))
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours} h ${minutes % 60} min` : `${Math.floor(hours / 24)} d ${hours % 24} h`
+}
+
 export function MonitorDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
+  const { data: incidents = [] } = usePolled(useCallback(() => monitors.incidents(id), [id]))
   const [now] = useState(() => Date.now())
   const { data: monitor, error, reload } = usePolled(useCallback(() => monitors.get(id), [id]))
   const { data: timings = [] } = usePolled(useCallback(() => monitors.timings(id), [id]))
@@ -65,10 +73,20 @@ export function MonitorDetail() {
         </div>
       </section>
       <section className="panel flush">
-        <div className="panel-head"><h2>Incidents, sample</h2></div>
+        <div className="panel-head"><h2>Incidents</h2></div>
         <table>
-          <thead><tr><th>Started</th><th>Duration</th><th>Cause</th></tr></thead>
-          <tbody><tr><td>2 Dec, 14:05</td><td>6 min</td><td>HTTP 503</td></tr></tbody>
+          <thead><tr><th>Started</th><th>Status</th><th>Duration</th><th>Cause</th></tr></thead>
+          <tbody>
+            {incidents.map((i) => (
+              <tr key={i.id}>
+                <td>{new Date(i.startedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                <td><span className={`status ${i.resolvedAt ? 'UP' : 'DOWN'}`}>{i.resolvedAt ? 'Resolved' : 'Ongoing'}</span></td>
+                <td>{i.resolvedAt ? duration(new Date(i.resolvedAt).getTime() - new Date(i.startedAt).getTime()) : '—'}</td>
+                <td>{i.cause ?? 'Unknown'}</td>
+              </tr>
+            ))}
+            {incidents.length === 0 && <tr><td colSpan={4}>No incidents.</td></tr>}
+          </tbody>
         </table>
       </section>
       <MonitorDialog ref={dialog} monitor={monitor} onSaved={() => void reload()} />

@@ -18,12 +18,15 @@ export type Monitor = {
 
 export type Timing = { hour: string; dns: number; tcp: number; tls: number; firstByte: number; download: number }
 
+export type Incident = { id: string; startedAt: string; resolvedAt: string | null; cause: string | null }
+
 export type MonitorInput = { name: string; url: string; intervalSeconds: number; timeoutMs: number }
 
 export const monitors = {
   list: () => request<Monitor[]>('monitors'),
   get: (id: string) => request<Monitor>(`monitors/${id}`),
   timings: (id: string) => request<Timing[]>(`monitors/${id}/timings`),
+  incidents: (id: string) => request<Incident[]>(`monitors/${id}/incidents`),
   create: (input: MonitorInput) => request<Monitor>('monitors', input),
   update: (id: string, input: MonitorInput) => request<Monitor>(`monitors/${id}`, input, 'PATCH'),
   pause: (id: string) => request<Monitor>(`monitors/${id}/pause`, {}),

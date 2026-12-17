@@ -67,6 +67,13 @@ export class MonitorsController {
 
   @ApiOkResponse()
   @ApiNotFoundResponse()
+  @Get(":id/incidents")
+  incidents(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.monitors.incidents(user, id);
+  }
+
+  @ApiOkResponse()
+  @ApiNotFoundResponse()
   @Post(":id/pause")
   @HttpCode(200)
   pause(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {

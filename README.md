@@ -8,11 +8,11 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health`, `/api/auth/*` and `/api/monitors` (CRUD, pause, resume, timings) |
+| NestJS API | `/api/health`, `/api/auth/*` and `/api/monitors` (CRUD, pause, resume, timings, incidents) |
 | Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
-| UI | Auth and monitors connected to the API; the incident list is still **sample data** |
+| UI | Auth and monitors connected to the API; incidents shown per monitor |
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
@@ -125,7 +125,7 @@ client/src/
 1. ~~Project setup, Compose, database~~
 2. ~~Auth: register, login, logout, email verification, password reset~~
 3. ~~Monitors, scheduled checks and timings~~
-4. Incidents and down/recovery emails
-5. Connect the incident list to the API and remove the last sample data
+4. ~~Incidents and down/recovery emails~~
+5. ~~Connect the incident list to the API and remove the last sample data~~
 
 Later: Slack/Discord alerts, SSL and domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages, hourly rollups.

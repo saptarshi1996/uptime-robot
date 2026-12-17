@@ -4,8 +4,8 @@ Self-hosted uptime monitor, mostly run locally. See `README.md` for setup, comma
 
 ## Where we are
 
-- Next: step 4, incidents and down/recovery emails. Setup, auth, monitors and scheduled checks are done.
-- Monitor screens use the real API. Only the incident row in `MonitorDetail.tsx` is still sample data.
+- Roadmap steps 1 to 5 are done. Next is unplanned: see the Later list in the README.
+- All screens use the real API; there is no sample data left.
 
 ## Decisions already made
 
