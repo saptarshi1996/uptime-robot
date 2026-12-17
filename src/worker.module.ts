@@ -1,11 +1,10 @@
-import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { ChecksModule } from "./checks/checks.module.js";
 import { ChecksProcessor } from "./checks/checks.processor.js";
 import { validateEnv } from "./config.js";
+import { MailModule } from "./mail/mail.module.js";
 import { MailProcessor } from "./mail/mail.processor.js";
-import { EMAIL_QUEUE } from "./mail/mail.types.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { QueueModule } from "./queue/queue.module.js";
 
@@ -15,7 +14,7 @@ import { QueueModule } from "./queue/queue.module.js";
     PrismaModule,
     QueueModule,
     ChecksModule,
-    BullModule.registerQueue({ name: EMAIL_QUEUE }),
+    MailModule,
   ],
   providers: [ChecksProcessor, MailProcessor],
 })

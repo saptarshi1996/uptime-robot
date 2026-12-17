@@ -1,7 +1,11 @@
 import { OnWorkerEvent, Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger, OnApplicationBootstrap } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import type { Job } from "bullmq";
+import type { Env } from "../config.js";
+import { MailService } from "../mail/mail.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { downEmail, recoveryEmail } from "./alert-emails.js";
 import { CHECKS_QUEUE, ChecksScheduler } from "./checks.scheduler.js";
 import { probe, type ProbeResult } from "./probe.js";
 import { sslExpiry } from "./ssl.js";
@@ -11,6 +15,8 @@ import { assertPublicUrl } from "./url-guard.js";
 export const FAILURE_THRESHOLD = 3;
 
 type CheckJob = { monitorId: string };
+type Owner = { email: string; emailVerifiedAt: Date | null };
+type Target = { id: string; name: string; url: string; status: string; user: Owner };
 
 @Processor(CHECKS_QUEUE, { concurrency: 20 })
 export class ChecksProcessor extends WorkerHost implements OnApplicationBootstrap {
@@ -19,6 +25,8 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
   constructor(
     private readonly prisma: PrismaService,
     private readonly scheduler: ChecksScheduler,
+    private readonly mail: MailService,
+    private readonly config: ConfigService<Env, true>,
   ) {
     super();
   }
@@ -34,7 +42,10 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
   }
 
   async process(job: Job<CheckJob>) {
-    const monitor = await this.prisma.monitor.findUnique({ where: { id: job.data.monitorId } });
+    const monitor = await this.prisma.monitor.findUnique({
+      where: { id: job.data.monitorId },
+      include: { user: { select: { email: true, emailVerifiedAt: true } } },
+    });
     if (!monitor) {
       await this.scheduler.unschedule(job.data.monitorId);
       return;
@@ -48,32 +59,81 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
     }
 
     const result = await probe(monitor.url, monitor.timeoutMs);
-    await this.record(monitor.id, result);
+    await this.record(monitor, result);
   }
 
-  private async record(monitorId: string, result: ProbeResult) {
+  private async record(monitor: Target, result: ProbeResult) {
     try {
-      await this.prisma.check.create({ data: { monitorId, ...result } });
+      await this.prisma.check.create({ data: { monitorId: monitor.id, ...result } });
     } catch {
       return; // The monitor was deleted while the probe ran.
     }
     // A monitor paused mid-probe stays paused.
-    const active = { id: monitorId, status: { not: "PAUSED" as const } };
+    const active = { id: monitor.id, status: { not: "PAUSED" as const } };
     if (result.up) {
-      await this.prisma.monitor.updateMany({
+      const { count } = await this.prisma.monitor.updateMany({
         where: active,
         data: { status: "UP", failureCount: 0 },
       });
+      if (count > 0) await this.recover(monitor);
       return;
     }
     await this.prisma.monitor.updateMany({
       where: active,
       data: { failureCount: { increment: 1 } },
     });
-    await this.prisma.monitor.updateMany({
+    const { count } = await this.prisma.monitor.updateMany({
       where: { ...active, failureCount: { gte: FAILURE_THRESHOLD } },
       data: { status: "DOWN" },
     });
+    if (count > 0 && monitor.status !== "DOWN") await this.openIncident(monitor, result.error);
+  }
+
+  // The partial unique index allows one open incident per monitor, so a
+  // duplicate here means another job already opened it and sent the alert.
+  private async openIncident(monitor: Target, cause: string | null) {
+    try {
+      await this.prisma.incident.create({ data: { monitorId: monitor.id, cause } });
+    } catch {
+      return;
+    }
+    await this.alert(
+      monitor.user,
+      downEmail(monitor.user.email, monitor, cause, this.config.get("APP_URL", { infer: true })),
+    );
+  }
+
+  private async recover(monitor: Target) {
+    const open = await this.prisma.incident.findFirst({
+      where: { monitorId: monitor.id, resolvedAt: null },
+    });
+    if (!open) return;
+    const resolvedAt = new Date();
+    // Pausing closes incidents too, in which case there is nothing to announce.
+    const { count } = await this.prisma.incident.updateMany({
+      where: { id: open.id, resolvedAt: null },
+      data: { resolvedAt },
+    });
+    if (count === 0) return;
+    await this.alert(
+      monitor.user,
+      recoveryEmail(
+        monitor.user.email,
+        monitor,
+        resolvedAt.getTime() - open.startedAt.getTime(),
+        this.config.get("APP_URL", { infer: true }),
+      ),
+    );
+  }
+
+  // Unverified accounts get no alerts. A mail failure must not fail the check.
+  private async alert(owner: Owner, email: Parameters<MailService["send"]>[0]) {
+    if (!owner.emailVerifiedAt) return;
+    try {
+      await this.mail.send(email);
+    } catch (error) {
+      this.logger.error(`Could not queue alert email: ${(error as Error).message}`);
+    }
   }
 
   @OnWorkerEvent("ready")

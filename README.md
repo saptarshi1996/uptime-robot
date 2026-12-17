@@ -4,7 +4,7 @@ A self-hosted uptime monitor, intended mainly for local use: add a URL, check it
 
 ## Status
 
-Early. Monitors are checked on a schedule; incidents and alert emails are not built yet.
+Early. Monitors are checked on a schedule, with incidents and down/recovery emails. Alert channels beyond email are not built.
 
 | Part | State |
 |---|---|
@@ -16,7 +16,7 @@ Early. Monitors are checked on a schedule; incidents and alert emails are not bu
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
-| Incidents, alerts | Not built |
+| Incidents, alerts | Incident opens on DOWN and closes on recovery; down and recovery emails to verified owners |
 
 ## Stack
 
