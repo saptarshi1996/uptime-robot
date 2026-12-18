@@ -25,6 +25,7 @@ export function MonitorDetail() {
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
   const { data: incidents = [] } = usePolled(useCallback(() => monitors.incidents(id), [id]))
+  const [actionError, setActionError] = useState('')
   const [now] = useState(() => Date.now())
   const { data: monitor, error, reload } = usePolled(useCallback(() => monitors.get(id), [id]))
   const { data: timings = [] } = usePolled(useCallback(() => monitors.timings(id), [id]))
@@ -33,8 +34,12 @@ export function MonitorDetail() {
 
   const remove = async () => {
     if (!window.confirm(`Delete ${monitor.name}? Its check history is deleted too.`)) return
-    await monitors.remove(monitor.id)
-    navigate('/')
+    try {
+      await monitors.remove(monitor.id)
+      navigate('/')
+    } catch (e) {
+      setActionError((e as Error).message)
+    }
   }
   const sslDays = monitor.sslExpiresAt ? Math.floor((new Date(monitor.sslExpiresAt).getTime() - now) / 86_400_000) : null
   const chart = timings.map((t) => ({ ...t, hour: `${String(new Date(t.hour).getHours()).padStart(2, '0')}:00` }))
@@ -44,11 +49,12 @@ export function MonitorDetail() {
       <div className="page-head">
         <div><h1>{monitor.name}</h1><p className="page-sub">Health, response times and incidents for {monitor.url}</p></div>
         <div className="actions">
-          <PauseButton monitor={monitor} onChange={() => void reload()} />
+          <PauseButton monitor={monitor} onChange={() => void reload()} onError={setActionError} />
           <button onClick={() => dialog.current?.showModal()}>Edit</button>
           <button onClick={() => void remove()}>Delete</button>
         </div>
       </div>
+      {actionError && <p className="hint err" role="alert">{actionError}</p>}
       <div className="stats">
         <div className="panel"><div className="stat-label">Status</div><div className="stat-value"><span className={`status ${monitor.status}`}>{monitor.status}</span></div></div>
         <div className="panel"><div className="stat-label">Uptime 24h</div><div className="stat-value">{monitor.uptime === null ? '—' : `${monitor.uptime}%`}</div></div>

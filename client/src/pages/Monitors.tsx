@@ -15,6 +15,7 @@ export function Monitors() {
   const { data, error, reload } = usePolled(api.list)
   const monitors = data ?? []
   const count = (status: string) => monitors.filter((m) => m.status === status).length
+  const [actionError, setActionError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const [search, setSearch] = useState('')
   const shown = monitors.filter((m) => `${m.name} ${m.url}`.toLowerCase().includes(search.toLowerCase()))
@@ -54,10 +55,11 @@ export function Monitors() {
             <span className={`status ${m.status}`}>{m.status}</span>
             <span className="extra">{m.uptime === null ? '—' : `${m.uptime}%`}</span>
             <span className="extra">{m.latencyMs === null ? '—' : `${m.latencyMs} ms`}</span>
-            <PauseButton monitor={m} onChange={() => void reload()} />
+            <PauseButton monitor={m} onChange={() => void reload()} onError={setActionError} />
           </div>
         ))}
-        {error && <div className="hint err" role="alert">{error}</div>}
+        {!data && !error && <div className="empty" role="status">Loading…</div>}
+        {(error || actionError) && <div className="hint err" role="alert">{actionError || error}</div>}
         {data && shown.length === 0 && (
           <div className="empty">{monitors.length === 0 ? 'No monitors yet. Add one to start checking.' : 'No monitors match your search.'}</div>
         )}
