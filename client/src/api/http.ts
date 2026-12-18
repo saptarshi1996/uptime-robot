@@ -16,6 +16,9 @@ export async function request<T>(path: string, body?: object, method = body ? 'P
   })
   const data = await response.json().catch(() => null)
 
+  // An expired session on any data call sends the user back to log in.
+  if (response.status === 401 && !path.startsWith('auth/')) window.location.assign('/login')
+
   if (!response.ok) {
     const message = response.status === 429 ? 'Too many attempts. Wait a minute and try again.' : [data?.message].flat().filter(Boolean).join('. ')
     throw new ApiError(response.status, message || 'Something went wrong.')
