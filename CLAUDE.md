@@ -57,7 +57,7 @@ Do not reopen these unless asked.
 
 ## Working here
 
-- Check with `npm run typecheck` at the root and `npm run build && npm run lint` in `client/`.
+- Check with `npm run typecheck` and `npm test` at the root and `npm run build && npm run lint` in `client/`.
 - The user often has a dev server on port 5173: reuse it, do not start a second one.
 - Commit only when asked. Commit messages are wanted as one-liners.
 - Keep secrets in `.env`. Never ask for passwords in chat.

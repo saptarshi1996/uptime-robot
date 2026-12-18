@@ -85,15 +85,16 @@ Run from the project root.
 | `npm run dev:client` | Vite dev server |
 | `npm run build` | Generate Prisma client and compile to `dist/` |
 | `npm run build:client` | Type check and bundle the UI |
-| `npm run typecheck` | Type check the backend (needs the Prisma client) |
+| `npm test` | Run the backend tests |
+| `npm run typecheck` | Type check the backend, tests included (needs the Prisma client) |
 | `npm run lint:client` | ESLint on the UI |
-| `npm run check` | Backend type check, UI build and lint |
+| `npm run check` | Backend type check, tests, UI build and lint |
 | `npm run db:generate` | Generate the Prisma client |
 | `npm run db:migrate` | Create and apply a migration |
 | `npm run db:deploy` | Apply existing migrations |
 | `npm run db:studio` | Browse the database |
 
-There are no tests yet.
+Tests use Vitest and cover the URL guard, alert emails, incident and failure-count logic, and pause and resume. They use in-memory fakes, so they need no database.
 
 ## Layout
 
