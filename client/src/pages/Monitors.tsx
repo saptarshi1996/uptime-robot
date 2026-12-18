@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
+import type { User } from '../api/auth'
 import { monitors as api, usePolled } from '../api/monitors'
 import { MonitorDialog } from '../components/MonitorDialog'
 import { PauseButton } from '../components/PauseButton'
@@ -15,6 +16,7 @@ export function Monitors() {
   const { data, error, reload } = usePolled(api.list)
   const monitors = data ?? []
   const count = (status: string) => monitors.filter((m) => m.status === status).length
+  const user = useOutletContext<User>()
   const [actionError, setActionError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const [search, setSearch] = useState('')
@@ -40,8 +42,9 @@ export function Monitors() {
         <div className="panel-head"><h2>All monitors</h2></div>
         <div className="toolbar">
           <input type="text" aria-label="Search monitors" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button className="btn-primary" onClick={() => dialog.current?.showModal()}>+ Add monitor</button>
+          <button className="btn-primary" disabled={!user.verified} onClick={() => dialog.current?.showModal()}>+ Add monitor</button>
         </div>
+        {!user.verified && <p className="hint" role="status">Verify your email to add monitors.</p>}
         <div className="row row-head">
           <span>Monitor</span>
           <span>Status</span>
