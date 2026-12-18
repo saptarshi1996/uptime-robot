@@ -2,6 +2,7 @@ import { OnWorkerEvent, Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger, OnApplicationBootstrap } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Job } from "bullmq";
+import { sendWebhook } from "../alerts/webhook.js";
 import type { Env } from "../config.js";
 import { MailService } from "../mail/mail.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -16,7 +17,7 @@ import { assertPublicUrl } from "./url-guard.js";
 export const FAILURE_THRESHOLD = 3;
 
 type CheckJob = { monitorId?: string };
-type Owner = { email: string; emailVerifiedAt: Date | null };
+type Owner = { email: string; emailVerifiedAt: Date | null; alertWebhookUrl: string | null };
 type Target = { id: string; name: string; url: string; status: string; user: Owner };
 
 @Processor(CHECKS_QUEUE, { concurrency: 20 })
@@ -51,7 +52,7 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
     const monitorId = job.data.monitorId ?? "";
     const monitor = await this.prisma.monitor.findUnique({
       where: { id: monitorId },
-      include: { user: { select: { email: true, emailVerifiedAt: true } } },
+      include: { user: { select: { email: true, emailVerifiedAt: true, alertWebhookUrl: true } } },
     });
     if (!monitor) {
       await this.scheduler.unschedule(monitorId);
@@ -133,13 +134,19 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
     );
   }
 
-  // Unverified accounts get no alerts. A mail failure must not fail the check.
+  // Unverified accounts get no alerts. A delivery failure must not fail the check.
   private async alert(owner: Owner, email: Parameters<MailService["send"]>[0]) {
     if (!owner.emailVerifiedAt) return;
     try {
       await this.mail.send(email);
     } catch (error) {
       this.logger.error(`Could not queue alert email: ${(error as Error).message}`);
+    }
+    if (!owner.alertWebhookUrl) return;
+    try {
+      await sendWebhook(owner.alertWebhookUrl, `${email.subject}\n${email.text}`);
+    } catch (error) {
+      this.logger.error(`Could not deliver webhook alert: ${(error as Error).message}`);
     }
   }
 

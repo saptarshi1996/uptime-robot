@@ -4,7 +4,9 @@ import { ChecksProcessor, FAILURE_THRESHOLD } from "./checks.processor.js";
 import type { ProbeResult } from "./probe.js";
 
 const probeMock = vi.hoisted(() => vi.fn());
+const webhookMock = vi.hoisted(() => vi.fn());
 vi.mock("./probe.js", () => ({ probe: probeMock }));
+vi.mock("../alerts/webhook.js", () => ({ sendWebhook: webhookMock }));
 
 const UP: ProbeResult = {
   up: true,
@@ -23,7 +25,7 @@ type Where = { id?: string; status?: { not: string }; failureCount?: { gte: numb
 type Data = { status?: string; failureCount?: number | { increment: number } };
 
 // Just enough of Prisma, kept in memory, for the processor's queries.
-function setup(options: { verified?: boolean } = {}) {
+function setup(options: { verified?: boolean; webhook?: string } = {}) {
   const monitor = {
     id: "m1",
     name: "Site",
@@ -31,7 +33,9 @@ function setup(options: { verified?: boolean } = {}) {
     timeoutMs: 1000,
     status: "PENDING",
     failureCount: 0,
-    user: { email: "me@example.test", emailVerifiedAt: options.verified === false ? null : new Date() },
+    user: { email: "me@example.test", emailVerifiedAt: options.verified === false ? null : new Date(),
+      alertWebhookUrl: options.webhook ?? null,
+    },
   };
   const incidents: { id: string; startedAt: Date; resolvedAt: Date | null; cause: string | null }[] = [];
   const checks: unknown[] = [];
@@ -77,7 +81,10 @@ function setup(options: { verified?: boolean } = {}) {
   return { monitor, incidents, checks, sent, run, scheduler };
 }
 
-beforeEach(() => probeMock.mockReset());
+beforeEach(() => {
+  probeMock.mockReset();
+  webhookMock.mockReset();
+});
 
 describe("check results", () => {
   it("marks the monitor UP and stores the check", async () => {
@@ -143,6 +150,40 @@ describe("incidents and alerts", () => {
     await t.run(UP);
     expect(t.incidents).toHaveLength(1);
     expect(t.sent).toHaveLength(0);
+  });
+});
+
+describe("webhook alerts", () => {
+  const webhook = "https://hooks.slack.com/services/T/B/x";
+
+  it("posts to the webhook on down and on recovery", async () => {
+    const t = setup({ webhook });
+    for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.run(DOWN);
+    await t.run(UP);
+    expect(webhookMock).toHaveBeenCalledTimes(2);
+    expect(webhookMock.mock.calls[0][0]).toBe(webhook);
+    expect(webhookMock.mock.calls[0][1]).toContain("Down: Site");
+    expect(webhookMock.mock.calls[1][1]).toContain("Recovered: Site");
+  });
+
+  it("does nothing extra when no webhook is set", async () => {
+    const t = setup();
+    for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.run(DOWN);
+    expect(webhookMock).not.toHaveBeenCalled();
+  });
+
+  it("does not post for an unverified owner", async () => {
+    const t = setup({ webhook, verified: false });
+    for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.run(DOWN);
+    expect(webhookMock).not.toHaveBeenCalled();
+  });
+
+  it("still sends the email and keeps the incident when the webhook fails", async () => {
+    webhookMock.mockRejectedValue(new Error("boom"));
+    const t = setup({ webhook });
+    for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.run(DOWN);
+    expect(t.incidents).toHaveLength(1);
+    expect(t.sent.map((e) => e.subject)).toEqual(["Down: Site"]);
   });
 });
 

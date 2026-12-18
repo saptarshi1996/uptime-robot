@@ -4,11 +4,11 @@ A self-hosted uptime monitor, intended mainly for local use: add a URL, check it
 
 ## Status
 
-Early. Monitors are checked on a schedule, with incidents and down/recovery emails. Alert channels beyond email are not built.
+Early. Monitors are checked on a schedule, with incidents and down/recovery emails. Slack and Discord webhooks are supported alongside email.
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health`, `/api/auth/*` and `/api/monitors` (CRUD, pause, resume, timings, incidents) |
+| NestJS API | `/api/health`, `/api/auth/*`, `/api/monitors` (CRUD, pause, resume, timings, incidents) and `/api/alerts/webhook` |
 | Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
@@ -17,7 +17,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
 | Retention | Raw checks kept 30 days, then rolled up into hourly rows by a daily worker job |
-| Incidents, alerts | Incident opens on DOWN and closes on recovery; down and recovery emails to verified owners |
+| Incidents, alerts | Incident opens on DOWN and closes on recovery; down and recovery emails, plus an optional Slack or Discord webhook, to verified owners |
 
 ## Stack
 
@@ -111,6 +111,7 @@ src/                 backend
   queue/             shared Redis connection
   checks/            scheduler, probe, SSL expiry, queue processor, URL guard (SSRF)
   monitors/          monitors CRUD API
+  alerts/            Slack and Discord webhook settings and delivery
   prisma/            Prisma module and service
 prisma/              schema and migrations
 client/src/
@@ -130,4 +131,4 @@ client/src/
 4. ~~Incidents and down/recovery emails~~
 5. ~~Connect the incident list to the API and remove the last sample data~~
 
-Later: Slack/Discord alerts, SSL and domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages.
+Later: SSL and domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages.

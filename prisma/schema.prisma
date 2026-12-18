@@ -24,6 +24,7 @@ model User {
   email           String    @unique
   passwordHash    String
   emailVerifiedAt DateTime? @db.Timestamptz(3)
+  alertWebhookUrl String?
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   tokens          Token[]
   sessions        Session[]

@@ -1,6 +1,7 @@
 import { Module, ValidationPipe } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_PIPE } from "@nestjs/core";
+import { AlertsModule } from "./alerts/alerts.module.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { validateEnv } from "./config.js";
 import { HealthController } from "./health/health.controller.js";
@@ -15,6 +16,7 @@ import { QueueModule } from "./queue/queue.module.js";
     QueueModule,
     AuthModule,
     MonitorsModule,
+    AlertsModule,
   ],
   controllers: [HealthController],
   providers: [
