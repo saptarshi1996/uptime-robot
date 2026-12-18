@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { monitors, usePolled } from '../api/monitors'
 import { MonitorDialog } from '../components/MonitorDialog'
 import { PauseButton } from '../components/PauseButton'
@@ -26,10 +26,20 @@ export function MonitorDetail() {
   const dialog = useRef<HTMLDialogElement>(null)
   const { data: incidents = [] } = usePolled(useCallback(() => monitors.incidents(id), [id]))
   const [actionError, setActionError] = useState('')
-  const [now] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
   const { data: monitor, error, reload } = usePolled(useCallback(() => monitors.get(id), [id]))
   const { data: timings = [] } = usePolled(useCallback(() => monitors.timings(id), [id]))
-  if (error && !monitor) return <p className="notfound">{error} <Link to="/">Back</Link></p>
+  if (error && !monitor) {
+    return (
+      <div className="page-head">
+        <div><h1>Monitor not found</h1><p className="page-sub">{error === 'Monitor not found' ? 'It may have been deleted.' : error} <Link to="/">Back to monitors</Link></p></div>
+      </div>
+    )
+  }
   if (!monitor) return <p className="hint content" role="status">Loading…</p>
 
   const remove = async () => {
@@ -42,7 +52,17 @@ export function MonitorDetail() {
     }
   }
   const sslDays = monitor.sslExpiresAt ? Math.floor((new Date(monitor.sslExpiresAt).getTime() - now) / 86_400_000) : null
-  const chart = timings.map((t) => ({ ...t, hour: `${String(new Date(t.hour).getHours()).padStart(2, '0')}:00` }))
+  // One bar per hour for the last 24 hours, empty where there were no checks.
+  const HOUR = 3_600_000
+  const byHour = new Map(timings.map((t) => [new Date(t.hour).getTime(), t]))
+  const chart = Array.from({ length: 24 }, (_, i) => {
+    const start = Math.floor(now / HOUR) * HOUR - (23 - i) * HOUR
+    const t = byHour.get(start)
+    return {
+      hour: new Date(start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      dns: t?.dns ?? 0, tcp: t?.tcp ?? 0, tls: t?.tls ?? 0, firstByte: t?.firstByte ?? 0, download: t?.download ?? 0,
+    }
+  })
 
   return (
     <>
@@ -65,16 +85,16 @@ export function MonitorDetail() {
         <div className="panel-head"><h2>Response time (ms), last 24 hours</h2></div>
         <div className="panel-body">
           <ResponsiveContainer width="100%" height={280}>
-            <AreaChart data={chart}>
+            <BarChart data={chart}>
               <CartesianGrid stroke="#222d4d" vertical={false} />
-              <XAxis dataKey="hour" stroke="#8995b8" />
+              <XAxis dataKey="hour" stroke="#8995b8" interval={3} />
               <YAxis stroke="#8995b8" width={40} />
-              <Tooltip contentStyle={{ background: '#0a1022', border: '1px solid #222d4d' }} />
+              <Tooltip cursor={{ fill: '#ffffff10' }} contentStyle={{ background: '#0a1022', border: '1px solid #222d4d' }} />
               <Legend />
               {phases.map(([key, name, color]) => (
-                <Area key={key} isAnimationActive={false} dataKey={key} name={name} stackId="t" stroke={color} fill={color} fillOpacity={0.35} />
+                <Bar key={key} isAnimationActive={false} dataKey={key} name={name} stackId="t" fill={color} />
               ))}
-            </AreaChart>
+            </BarChart>
           </ResponsiveContainer>
         </div>
       </section>
