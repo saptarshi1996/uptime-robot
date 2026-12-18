@@ -45,7 +45,7 @@ Do not reopen these unless asked.
 - Run the backend through the Nest CLI, not `tsx`: dependency injection needs decorator metadata.
 - Prisma client is generated into `src/generated/prisma` (not committed). The connection URL is in `prisma.config.ts`.
 - The one-open-incident index is hand-written SQL in the first migration. Check that later migrations do not drop it.
-- `.nvmrc` is Node 26 but the `Dockerfile` uses Node 24.
+- Node 24 everywhere: `.nvmrc` and the `Dockerfile` match, as does `@types/node`.
 
 ## UI rules
 

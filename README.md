@@ -27,7 +27,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 
 ## Setup
 
-Node version is in `.nvmrc`. Containers currently use Node 24.
+Node 24, in both `.nvmrc` and the Dockerfile.
 
 ```bash
 npm run setup
