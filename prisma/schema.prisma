@@ -63,6 +63,7 @@ model Monitor {
   sslExpiresAt    DateTime?     @db.Timestamptz(3)
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   checks          Check[]
+  checkHourly     CheckHourly[]
   incidents       Incident[]
 
   @@index([userId])
@@ -84,6 +85,23 @@ model Check {
   totalMs     Int?
 
   @@index([monitorId, checkedAt])
+}
+
+// Raw checks older than 30 days are folded into one row per monitor per hour.
+model CheckHourly {
+  monitorId      String
+  monitor        Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  hour           DateTime @db.Timestamptz(3)
+  checks         Int
+  upChecks       Int
+  avgDnsMs       Float?
+  avgTcpMs       Float?
+  avgTlsMs       Float?
+  avgFirstByteMs Float?
+  avgDownloadMs  Float?
+  avgTotalMs     Float?
+
+  @@id([monitorId, hour])
 }
 
 model Incident {

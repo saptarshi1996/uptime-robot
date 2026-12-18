@@ -7,6 +7,7 @@ import { MailService } from "../mail/mail.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { downEmail, recoveryEmail } from "./alert-emails.js";
 import { CHECKS_QUEUE, ChecksScheduler } from "./checks.scheduler.js";
+import { rollUpOldChecks } from "./retention.js";
 import { probe, type ProbeResult } from "./probe.js";
 import { sslExpiry } from "./ssl.js";
 import { assertPublicUrl } from "./url-guard.js";
@@ -14,7 +15,7 @@ import { assertPublicUrl } from "./url-guard.js";
 // Consecutive failures before a monitor is marked DOWN.
 export const FAILURE_THRESHOLD = 3;
 
-type CheckJob = { monitorId: string };
+type CheckJob = { monitorId?: string };
 type Owner = { email: string; emailVerifiedAt: Date | null };
 type Target = { id: string; name: string; url: string; status: string; user: Owner };
 
@@ -42,12 +43,18 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
   }
 
   async process(job: Job<CheckJob>) {
+    if (job.name === "rollup") {
+      const removed = await rollUpOldChecks(this.prisma);
+      this.logger.log(`Rolled up ${removed} old checks`);
+      return;
+    }
+    const monitorId = job.data.monitorId ?? "";
     const monitor = await this.prisma.monitor.findUnique({
-      where: { id: job.data.monitorId },
+      where: { id: monitorId },
       include: { user: { select: { email: true, emailVerifiedAt: true } } },
     });
     if (!monitor) {
-      await this.scheduler.unschedule(job.data.monitorId);
+      await this.scheduler.unschedule(monitorId);
       return;
     }
     if (monitor.status === "PAUSED") return;
