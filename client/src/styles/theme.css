@@ -103,6 +103,7 @@ h1 { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01
 .step { color: #c3cbe6; font-size: 14px; line-height: 21px; margin: 0 0 14px; }
 .hint { color: var(--muted); font-size: 13px; line-height: 20px; margin: 8px 0 0; }
 .hint.err { color: var(--err); }
+.panel.flush > .hint { margin: 0; padding: 12px 24px; border-bottom: 1px solid var(--line); }
 .notfound { color: var(--err); margin: 0; }
 
 /* ---- fields ---- */

@@ -12,7 +12,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 | Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
-| UI | Auth and monitors connected to the API; incidents shown per monitor |
+| UI | Auth and monitors connected to the API; incidents per monitor, loading and error states, verification gating |
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
