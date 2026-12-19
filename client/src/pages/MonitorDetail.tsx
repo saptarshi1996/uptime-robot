@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { monitors, usePolled } from '../api/monitors'
+import { monitors, typeLabels, usePolled } from '../api/monitors'
 import { MonitorDialog } from '../components/MonitorDialog'
 import { PauseButton } from '../components/PauseButton'
 
@@ -67,7 +67,7 @@ export function MonitorDetail() {
   return (
     <>
       <div className="page-head">
-        <div><h1>{monitor.name}</h1><p className="page-sub">{monitor.type === 'HEARTBEAT' ? 'Health and incidents for this heartbeat' : `Health, response times and incidents for ${monitor.url}`}</p></div>
+        <div><h1>{monitor.name}</h1><p className="page-sub">{monitor.type === 'HEARTBEAT' ? 'Health and incidents for this heartbeat' : `Health, response times and incidents for ${monitor.type === 'HTTP' ? monitor.url : `${typeLabels[monitor.type]} ${monitor.url}`}`}</p></div>
         <div className="actions">
           <PauseButton monitor={monitor} onChange={() => void reload()} onError={setActionError} />
           <button onClick={() => dialog.current?.showModal()}>Edit</button>
@@ -81,6 +81,8 @@ export function MonitorDetail() {
         <div className="panel"><div className="stat-label">Latency</div><div className="stat-value">{monitor.latencyMs === null ? '—' : `${monitor.latencyMs} ms`}</div></div>
         {monitor.type === 'HEARTBEAT' ? (
           <div className="panel"><div className="stat-label">Last heartbeat</div><div className="stat-value">{monitor.lastHeartbeatAt ? new Date(monitor.lastHeartbeatAt).toLocaleTimeString() : 'None yet'}</div></div>
+        ) : monitor.type !== 'HTTP' ? (
+          <div className="panel"><div className="stat-label">Check type</div><div className="stat-value">{typeLabels[monitor.type]}</div></div>
         ) : (
           <div className="panel"><div className="stat-label">SSL expires</div><div className="stat-value">{sslDays === null ? '—' : sslDays < 0 ? 'Expired' : `${sslDays} days`}</div></div>
         )}
@@ -92,7 +94,7 @@ export function MonitorDetail() {
           <p className="hint">Call it with GET or POST every {monitor.intervalSeconds} seconds, for example <code>curl -fsS {window.location.origin}/api/heartbeat/…</code> at the end of a cron job. Keep the address private. It is down after {Math.round(monitor.intervalSeconds * 1.5)} seconds without a call.</p>
         </section>
       )}
-      {monitor.type !== 'HEARTBEAT' && (
+      {(monitor.type === 'HTTP' || monitor.type === 'TCP') && (
       <section className="panel flush">
         <div className="panel-head"><h2>Response time (ms), last 24 hours</h2></div>
         <div className="panel-body">

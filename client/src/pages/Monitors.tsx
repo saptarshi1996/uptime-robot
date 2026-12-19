@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import type { User } from '../api/auth'
-import { monitors as api, usePolled } from '../api/monitors'
+import { monitors as api, typeLabels, usePolled } from '../api/monitors'
 import { MonitorDialog } from '../components/MonitorDialog'
 import { PauseButton } from '../components/PauseButton'
 
@@ -54,7 +54,7 @@ export function Monitors() {
         </div>
         {shown.map((m) => (
           <div className="row" key={m.id}>
-            <Link className="row-link" to={`/monitors/${m.id}`}><b>{m.name}</b><small>{m.type === 'HEARTBEAT' ? 'Heartbeat' : m.url}</small></Link>
+            <Link className="row-link" to={`/monitors/${m.id}`}><b>{m.name}</b><small>{m.type === 'HEARTBEAT' ? 'Heartbeat' : m.type === 'HTTP' ? m.url : `${typeLabels[m.type]}: ${m.url}`}</small></Link>
             <span className={`status ${m.status}`}>{m.status}</span>
             <span className="extra">{m.uptime === null ? '—' : `${m.uptime}%`}</span>
             <span className="extra">{m.latencyMs === null ? '—' : `${m.latencyMs} ms`}</span>

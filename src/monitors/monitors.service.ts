@@ -8,7 +8,8 @@ import {
 import { randomBytes } from "node:crypto";
 import type { AuthUser } from "../auth/auth.service.js";
 import { ChecksScheduler } from "../checks/checks.scheduler.js";
-import { assertPublicUrl, UrlNotAllowedError } from "../checks/url-guard.js";
+import { parsePingTarget, parseTcpTarget } from "../checks/target.js";
+import { assertPublicUrl, resolvePublic, UrlNotAllowedError } from "../checks/url-guard.js";
 import type { Monitor } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type { CreateMonitorDto, UpdateMonitorDto } from "./monitors.dto.js";
@@ -47,12 +48,12 @@ export class MonitorsService {
   async create(user: AuthUser, dto: CreateMonitorDto) {
     if (!user.verified) throw new ForbiddenException("Verify your email before adding monitors");
     const heartbeat = dto.type === "HEARTBEAT";
-    if (!heartbeat) await this.checkUrl(dto.url ?? "");
+    if (!heartbeat) await this.checkTarget(dto.type, dto.url ?? "");
     const monitor = await this.prisma.monitor.create({
       data: {
         ...dto,
         url: heartbeat ? "" : dto.url!,
-        keyword: heartbeat ? null : dto.keyword,
+        keyword: dto.type === "HTTP" ? dto.keyword : null,
         heartbeatToken: heartbeat ? randomBytes(24).toString("base64url") : null,
         userId: user.id,
       },
@@ -64,8 +65,13 @@ export class MonitorsService {
   async update(user: AuthUser, id: string, dto: UpdateMonitorDto) {
     const current = await this.find(user, id);
     // Heartbeat monitors have no address or keyword to change.
-    const data = current.type === "HEARTBEAT" ? { ...dto, url: undefined, keyword: undefined } : dto;
-    if (data.url !== undefined) await this.checkUrl(data.url);
+    const data =
+      current.type === "HEARTBEAT"
+        ? { ...dto, url: undefined, keyword: undefined }
+        : current.type === "HTTP"
+          ? dto
+          : { ...dto, keyword: undefined };
+    if (data.url !== undefined) await this.checkTarget(current.type, data.url);
     const monitor = await this.prisma.monitor.update({ where: { id }, data });
     const changed = monitor.url !== current.url || monitor.intervalSeconds !== current.intervalSeconds;
     if (changed && monitor.status !== "PAUSED") await this.scheduler.schedule(monitor);
@@ -191,9 +197,12 @@ export class MonitorsService {
     });
   }
 
-  private async checkUrl(url: string) {
+  // The address means a URL, host:port or host depending on the type.
+  private async checkTarget(type: Monitor["type"], target: string) {
     try {
-      await assertPublicUrl(url);
+      if (type === "TCP") await resolvePublic(parseTcpTarget(target).host);
+      else if (type === "PING") await resolvePublic(parsePingTarget(target), 4);
+      else await assertPublicUrl(target);
     } catch (error) {
       if (error instanceof UrlNotAllowedError) throw new BadRequestException(error.message);
       throw error;

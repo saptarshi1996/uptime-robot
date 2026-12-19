@@ -13,7 +13,7 @@ Do not reopen these unless asked.
 
 - NestJS on its default Express adapter, not Fastify. Write everything the Nest way: no direct Express code or `app.use` middleware.
 - Prisma 7, not Drizzle. The `prisma` latest tag was an 8.0 release candidate, so stay on 7.
-- `got` for checks, for its timing phases.
+- `got` for HTTP checks, for its timing phases. TCP uses `node:net`; ping shells out to the system `ping` with the resolved address only.
 - PostgreSQL, not MySQL.
 - Backend at the repo root, React in `client/` with its own `package.json`. No monorepo layout.
 - API, worker, Postgres, Redis and Mailpit run in Compose; Vite runs on the host.

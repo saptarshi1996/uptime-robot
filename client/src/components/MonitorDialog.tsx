@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type RefObject } from 'react'
-import { monitors, type Monitor, type MonitorType } from '../api/monitors'
+import { monitors, typeLabels, type Monitor, type MonitorType } from '../api/monitors'
 
 type Props = { ref: RefObject<HTMLDialogElement | null>; monitor?: Monitor; onSaved: () => void }
 
@@ -7,7 +7,14 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [type, setType] = useState<MonitorType>('HTTP')
-  const heartbeat = (monitor?.type ?? type) === 'HEARTBEAT'
+  const kind = monitor?.type ?? type
+  const heartbeat = kind === 'HEARTBEAT'
+  const address = {
+    HTTP: { label: 'URL', placeholder: 'https://example.com' },
+    TCP: { label: 'Host and port', placeholder: 'example.com:5432' },
+    PING: { label: 'Host', placeholder: 'example.com' },
+    HEARTBEAT: { label: '', placeholder: '' },
+  }[kind]
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -18,7 +25,7 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
       ...(!heartbeat && { url: String(form.get('url')) }),
       intervalSeconds: Number(form.get('interval')),
       timeoutMs: Number(form.get('timeout') ?? 10) * 1000,
-      keyword: String(form.get('keyword') ?? ''),
+      ...(kind === 'HTTP' && { keyword: String(form.get('keyword') ?? '') }),
     }
     setBusy(true)
     setError('')
@@ -46,21 +53,24 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
           <label className="form-row">
             Type
             <select value={type} onChange={(e) => setType(e.target.value as MonitorType)}>
-              <option value="HTTP">Website or API</option>
-              <option value="HEARTBEAT">Heartbeat (a job pings us)</option>
+              {(Object.keys(typeLabels) as MonitorType[]).map((t) => (
+                <option key={t} value={t}>{t === 'HEARTBEAT' ? 'Heartbeat (a job pings us)' : typeLabels[t]}</option>
+              ))}
             </select>
           </label>
         )}
         {!heartbeat && (
           <>
             <label className="form-row">
-              URL
-              <input type="url" name="url" required placeholder="https://example.com" defaultValue={monitor?.url} />
+              {address.label}
+              <input type={kind === 'HTTP' ? 'url' : 'text'} name="url" required placeholder={address.placeholder} defaultValue={monitor?.url} />
             </label>
-            <label className="form-row">
-              Keyword (optional)
-              <input type="text" name="keyword" maxLength={200} placeholder="Text the page must contain" defaultValue={monitor?.keyword ?? ''} />
-            </label>
+            {kind === 'HTTP' && (
+              <label className="form-row">
+                Keyword (optional)
+                <input type="text" name="keyword" maxLength={200} placeholder="Text the page must contain" defaultValue={monitor?.keyword ?? ''} />
+              </label>
+            )}
           </>
         )}
         {heartbeat && <p className="hint">You get a private ping address after saving. Call it from your job every interval.</p>}

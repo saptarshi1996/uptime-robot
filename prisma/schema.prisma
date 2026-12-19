@@ -22,6 +22,8 @@ enum MonitorStatus {
 enum MonitorType {
   HTTP
   HEARTBEAT
+  TCP
+  PING
 }
 
 model User {
@@ -62,7 +64,8 @@ model Monitor {
   user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   name            String
   type            MonitorType   @default(HTTP)
-  // The address to check. Empty for heartbeat monitors, which are pinged instead.
+  // What to check: a URL for HTTP, host:port for TCP, a host for PING.
+  // Empty for heartbeat monitors, which are pinged instead.
   url             String
   intervalSeconds Int           @default(60)
   timeoutMs       Int           @default(10000)

@@ -40,6 +40,31 @@ export function isBlockedAddress(address: string): boolean {
 }
 
 /**
+ * Resolves a host and returns an address to connect to, throwing unless every
+ * address it resolves to is public. Connect to the returned address rather
+ * than the name, so DNS cannot change between this check and the connection.
+ */
+export async function resolvePublic(host: string, family?: 4 | 6): Promise<string> {
+  let addresses: string[];
+  if (isIP(host)) {
+    addresses = [host];
+  } else {
+    try {
+      addresses = (await lookup(host, { all: true, family })).map((entry) => entry.address);
+    } catch {
+      throw new UrlNotAllowedError("Could not resolve that host");
+    }
+  }
+  if (addresses.length === 0 || addresses.some(isBlockedAddress)) {
+    throw new UrlNotAllowedError("Private and internal addresses are not allowed");
+  }
+  if (family && isIP(host) && isIP(host) !== family) {
+    throw new UrlNotAllowedError("Expected an IPv4 address");
+  }
+  return addresses[0];
+}
+
+/**
  * Checks a monitor URL: http(s) only, no credentials, and every address the
  * host resolves to must be public. Also used by the worker (including after
  * redirects), which must re-check at connect time because DNS can change.
@@ -57,20 +82,7 @@ export async function assertPublicUrl(raw: string): Promise<URL> {
   if (url.username || url.password) {
     throw new UrlNotAllowedError("URLs with a username or password are not allowed");
   }
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  let addresses: string[];
-  if (isIP(host)) {
-    addresses = [host];
-  } else {
-    try {
-      addresses = (await lookup(host, { all: true })).map((entry) => entry.address);
-    } catch {
-      throw new UrlNotAllowedError("Could not resolve that host");
-    }
-  }
-  if (addresses.length === 0 || addresses.some(isBlockedAddress)) {
-    throw new UrlNotAllowedError("Private and internal addresses are not allowed");
-  }
+  await resolvePublic(url.hostname.replace(/^\[|\]$/g, ""));
   return url;
 }
 

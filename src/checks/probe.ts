@@ -22,7 +22,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 
 const round = (value: number | undefined) => (value === undefined ? null : Math.round(value));
 
-const failed = (error: unknown): ProbeResult => {
+export const failed = (error: unknown): ProbeResult => {
   const { code, message } = error as { code?: string; message?: string };
   const text = [code, message].filter(Boolean).join(": ") || "Request failed";
   return {
