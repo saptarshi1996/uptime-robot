@@ -1,6 +1,7 @@
 import got, { type Timings } from "got";
 import http from "node:http";
 import https from "node:https";
+import { containsKeyword } from "./keyword.js";
 import { assertPublicUrl, safeLookup } from "./url-guard.js";
 
 export type ProbeResult = {
@@ -37,8 +38,15 @@ const failed = (error: unknown): ProbeResult => {
   };
 };
 
-/** One timed GET. Up means a final response below 400. Never throws. */
-export async function probe(url: string, timeoutMs: number): Promise<ProbeResult> {
+/**
+ * One timed GET. Up means a final response below 400 and, when a keyword is
+ * given, that the first 1 MB of the page contains it. Never throws.
+ */
+export async function probe(
+  url: string,
+  timeoutMs: number,
+  keyword?: string | null,
+): Promise<ProbeResult> {
   // New agents with keepAlive off, so every probe opens its own connection and
   // the DNS, TCP and TLS timings are real rather than reused.
   const options = { keepAlive: false, lookup: safeLookup } as http.AgentOptions;
@@ -63,20 +71,30 @@ export async function probe(url: string, timeoutMs: number): Promise<ProbeResult
       response = value;
     });
     let bytes = 0;
+    let truncated = false;
+    const chunks: Buffer[] = [];
     for await (const chunk of stream) {
       bytes += (chunk as Buffer).length;
+      if (keyword) chunks.push(chunk as Buffer);
       if (bytes > MAX_BODY_BYTES) {
+        truncated = true;
         stream.destroy();
         break;
       }
     }
     if (!response) return failed(new Error("No response"));
     const phases = response.timings?.phases;
-    const up = response.statusCode < 400;
+    const statusOk = response.statusCode < 400;
+    const missing = statusOk && !!keyword && !containsKeyword(Buffer.concat(chunks).toString("utf8"), keyword);
+    const up = statusOk && !missing;
     return {
       up,
       statusCode: response.statusCode,
-      error: up ? null : `HTTP ${response.statusCode}`,
+      error: missing
+        ? `Keyword "${keyword}" not found${truncated ? " in the first 1 MB" : ""}`
+        : up
+          ? null
+          : `HTTP ${response.statusCode}`,
       dnsMs: round(phases?.dns),
       tcpMs: round(phases?.tcp),
       tlsMs: round(phases?.tls),

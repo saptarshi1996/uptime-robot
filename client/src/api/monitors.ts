@@ -9,6 +9,7 @@ export type Monitor = {
   url: string
   intervalSeconds: number
   timeoutMs: number
+  keyword: string | null
   status: Status
   sslExpiresAt: string | null
   // Percent over the last 24 hours, null before the first check.
@@ -20,7 +21,7 @@ export type Timing = { hour: string; dns: number; tcp: number; tls: number; firs
 
 export type Incident = { id: string; startedAt: string; resolvedAt: string | null; cause: string | null }
 
-export type MonitorInput = { name: string; url: string; intervalSeconds: number; timeoutMs: number }
+export type MonitorInput = { name: string; url: string; intervalSeconds: number; timeoutMs: number; keyword: string }
 
 export const monitors = {
   list: () => request<Monitor[]>('monitors'),

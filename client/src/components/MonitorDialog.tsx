@@ -15,6 +15,7 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
       url: String(form.get('url')),
       intervalSeconds: Number(form.get('interval')),
       timeoutMs: Number(form.get('timeout')) * 1000,
+      keyword: String(form.get('keyword')),
     }
     setBusy(true)
     setError('')
@@ -33,7 +34,7 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
     <dialog ref={ref}>
       <h2>{monitor ? 'Edit monitor' : 'Add monitor'}</h2>
       {/* Remounts when the monitor changes, so the fields show saved values. */}
-      <form key={monitor ? `${monitor.id}:${monitor.name}:${monitor.url}:${monitor.intervalSeconds}:${monitor.timeoutMs}` : 'new'} onSubmit={(e) => void submit(e)}>
+      <form key={monitor ? `${monitor.id}:${monitor.name}:${monitor.url}:${monitor.intervalSeconds}:${monitor.timeoutMs}:${monitor.keyword}` : 'new'} onSubmit={(e) => void submit(e)}>
         <label className="form-row">
           Name
           <input type="text" name="name" required maxLength={100} defaultValue={monitor?.name} />
@@ -41,6 +42,10 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
         <label className="form-row">
           URL
           <input type="url" name="url" required placeholder="https://example.com" defaultValue={monitor?.url} />
+        </label>
+        <label className="form-row">
+          Keyword (optional)
+          <input type="text" name="keyword" maxLength={200} placeholder="Text the page must contain" defaultValue={monitor?.keyword ?? ''} />
         </label>
         <details>
           <summary>Advanced</summary>

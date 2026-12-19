@@ -66,7 +66,7 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
       return;
     }
 
-    const result = await probe(monitor.url, monitor.timeoutMs);
+    const result = await probe(monitor.url, monitor.timeoutMs, monitor.keyword);
     await this.record(monitor, result);
   }
 

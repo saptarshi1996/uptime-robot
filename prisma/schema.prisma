@@ -59,6 +59,8 @@ model Monitor {
   url             String
   intervalSeconds Int           @default(60)
   timeoutMs       Int           @default(10000)
+  // When set, a response only counts as up if the page contains this text.
+  keyword         String?
   status          MonitorStatus @default(PENDING)
   failureCount    Int           @default(0)
   sslExpiresAt    DateTime?     @db.Timestamptz(3)
