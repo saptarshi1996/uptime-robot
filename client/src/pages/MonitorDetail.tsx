@@ -67,7 +67,7 @@ export function MonitorDetail() {
   return (
     <>
       <div className="page-head">
-        <div><h1>{monitor.name}</h1><p className="page-sub">Health, response times and incidents for {monitor.url}</p></div>
+        <div><h1>{monitor.name}</h1><p className="page-sub">{monitor.type === 'HEARTBEAT' ? 'Health and incidents for this heartbeat' : `Health, response times and incidents for ${monitor.url}`}</p></div>
         <div className="actions">
           <PauseButton monitor={monitor} onChange={() => void reload()} onError={setActionError} />
           <button onClick={() => dialog.current?.showModal()}>Edit</button>
@@ -79,8 +79,20 @@ export function MonitorDetail() {
         <div className="panel"><div className="stat-label">Status</div><div className="stat-value"><span className={`status ${monitor.status}`}>{monitor.status}</span></div></div>
         <div className="panel"><div className="stat-label">Uptime 24h</div><div className="stat-value">{monitor.uptime === null ? '—' : `${monitor.uptime}%`}</div></div>
         <div className="panel"><div className="stat-label">Latency</div><div className="stat-value">{monitor.latencyMs === null ? '—' : `${monitor.latencyMs} ms`}</div></div>
-        <div className="panel"><div className="stat-label">SSL expires</div><div className="stat-value">{sslDays === null ? '—' : sslDays < 0 ? 'Expired' : `${sslDays} days`}</div></div>
+        {monitor.type === 'HEARTBEAT' ? (
+          <div className="panel"><div className="stat-label">Last heartbeat</div><div className="stat-value">{monitor.lastHeartbeatAt ? new Date(monitor.lastHeartbeatAt).toLocaleTimeString() : 'None yet'}</div></div>
+        ) : (
+          <div className="panel"><div className="stat-label">SSL expires</div><div className="stat-value">{sslDays === null ? '—' : sslDays < 0 ? 'Expired' : `${sslDays} days`}</div></div>
+        )}
       </div>
+      {monitor.type === 'HEARTBEAT' && (
+        <section className="panel">
+          <div className="stat-label">Ping address</div>
+          <p className="step"><code>{`${window.location.origin}/api/heartbeat/${monitor.heartbeatToken}`}</code></p>
+          <p className="hint">Call it with GET or POST every {monitor.intervalSeconds} seconds, for example <code>curl -fsS {window.location.origin}/api/heartbeat/…</code> at the end of a cron job. Keep the address private. It is down after {Math.round(monitor.intervalSeconds * 1.5)} seconds without a call.</p>
+        </section>
+      )}
+      {monitor.type !== 'HEARTBEAT' && (
       <section className="panel flush">
         <div className="panel-head"><h2>Response time (ms), last 24 hours</h2></div>
         <div className="panel-body">
@@ -98,6 +110,7 @@ export function MonitorDetail() {
           </ResponsiveContainer>
         </div>
       </section>
+      )}
       <section className="panel flush">
         <div className="panel-head"><h2>Incidents</h2></div>
         <table>

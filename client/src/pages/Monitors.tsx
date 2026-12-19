@@ -54,7 +54,7 @@ export function Monitors() {
         </div>
         {shown.map((m) => (
           <div className="row" key={m.id}>
-            <Link className="row-link" to={`/monitors/${m.id}`}><b>{m.name}</b><small>{m.url}</small></Link>
+            <Link className="row-link" to={`/monitors/${m.id}`}><b>{m.name}</b><small>{m.type === 'HEARTBEAT' ? 'Heartbeat' : m.url}</small></Link>
             <span className={`status ${m.status}`}>{m.status}</span>
             <span className="extra">{m.uptime === null ? '—' : `${m.uptime}%`}</span>
             <span className="extra">{m.latencyMs === null ? '—' : `${m.latencyMs} ms`}</span>

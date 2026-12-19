@@ -1,21 +1,24 @@
 import { useState, type FormEvent, type RefObject } from 'react'
-import { monitors, type Monitor } from '../api/monitors'
+import { monitors, type Monitor, type MonitorType } from '../api/monitors'
 
 type Props = { ref: RefObject<HTMLDialogElement | null>; monitor?: Monitor; onSaved: () => void }
 
 export function MonitorDialog({ ref, monitor, onSaved }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [type, setType] = useState<MonitorType>('HTTP')
+  const heartbeat = (monitor?.type ?? type) === 'HEARTBEAT'
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const input = {
       name: String(form.get('name')),
-      url: String(form.get('url')),
+      ...(!monitor && { type }),
+      ...(!heartbeat && { url: String(form.get('url')) }),
       intervalSeconds: Number(form.get('interval')),
-      timeoutMs: Number(form.get('timeout')) * 1000,
-      keyword: String(form.get('keyword')),
+      timeoutMs: Number(form.get('timeout') ?? 10) * 1000,
+      keyword: String(form.get('keyword') ?? ''),
     }
     setBusy(true)
     setError('')
@@ -39,24 +42,40 @@ export function MonitorDialog({ ref, monitor, onSaved }: Props) {
           Name
           <input type="text" name="name" required maxLength={100} defaultValue={monitor?.name} />
         </label>
-        <label className="form-row">
-          URL
-          <input type="url" name="url" required placeholder="https://example.com" defaultValue={monitor?.url} />
-        </label>
-        <label className="form-row">
-          Keyword (optional)
-          <input type="text" name="keyword" maxLength={200} placeholder="Text the page must contain" defaultValue={monitor?.keyword ?? ''} />
-        </label>
-        <details>
+        {!monitor && (
+          <label className="form-row">
+            Type
+            <select value={type} onChange={(e) => setType(e.target.value as MonitorType)}>
+              <option value="HTTP">Website or API</option>
+              <option value="HEARTBEAT">Heartbeat (a job pings us)</option>
+            </select>
+          </label>
+        )}
+        {!heartbeat && (
+          <>
+            <label className="form-row">
+              URL
+              <input type="url" name="url" required placeholder="https://example.com" defaultValue={monitor?.url} />
+            </label>
+            <label className="form-row">
+              Keyword (optional)
+              <input type="text" name="keyword" maxLength={200} placeholder="Text the page must contain" defaultValue={monitor?.keyword ?? ''} />
+            </label>
+          </>
+        )}
+        {heartbeat && <p className="hint">You get a private ping address after saving. Call it from your job every interval.</p>}
+        <details open={heartbeat}>
           <summary>Advanced</summary>
           <label className="form-row">
-            Interval (seconds)
+            {heartbeat ? 'Expected every (seconds)' : 'Interval (seconds)'}
             <input type="number" name="interval" min={30} max={86400} defaultValue={monitor?.intervalSeconds ?? 60} />
           </label>
-          <label className="form-row">
-            Timeout (seconds)
-            <input type="number" name="timeout" min={1} max={30} defaultValue={(monitor?.timeoutMs ?? 10000) / 1000} />
-          </label>
+          {!heartbeat && (
+            <label className="form-row">
+              Timeout (seconds)
+              <input type="number" name="timeout" min={1} max={30} defaultValue={(monitor?.timeoutMs ?? 10000) / 1000} />
+            </label>
+          )}
         </details>
         {error && <p className="hint err" role="alert">{error}</p>}
         <div className="actions">

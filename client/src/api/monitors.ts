@@ -3,10 +3,16 @@ import { request } from './http'
 
 export type Status = 'UP' | 'DOWN' | 'PAUSED' | 'PENDING'
 
+export type MonitorType = 'HTTP' | 'HEARTBEAT'
+
 export type Monitor = {
   id: string
   name: string
+  type: MonitorType
+  // Empty for heartbeat monitors.
   url: string
+  heartbeatToken: string | null
+  lastHeartbeatAt: string | null
   intervalSeconds: number
   timeoutMs: number
   keyword: string | null
@@ -21,7 +27,7 @@ export type Timing = { hour: string; dns: number; tcp: number; tls: number; firs
 
 export type Incident = { id: string; startedAt: string; resolvedAt: string | null; cause: string | null }
 
-export type MonitorInput = { name: string; url: string; intervalSeconds: number; timeoutMs: number; keyword: string }
+export type MonitorInput = { name: string; type?: MonitorType; url?: string; intervalSeconds: number; timeoutMs: number; keyword: string }
 
 export const monitors = {
   list: () => request<Monitor[]>('monitors'),

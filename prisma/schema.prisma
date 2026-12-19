@@ -19,6 +19,11 @@ enum MonitorStatus {
   PAUSED
 }
 
+enum MonitorType {
+  HTTP
+  HEARTBEAT
+}
+
 model User {
   id              String    @id @default(uuid())
   email           String    @unique
@@ -56,6 +61,8 @@ model Monitor {
   userId          String
   user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   name            String
+  type            MonitorType   @default(HTTP)
+  // The address to check. Empty for heartbeat monitors, which are pinged instead.
   url             String
   intervalSeconds Int           @default(60)
   timeoutMs       Int           @default(10000)
@@ -64,6 +71,8 @@ model Monitor {
   status          MonitorStatus @default(PENDING)
   failureCount    Int           @default(0)
   sslExpiresAt    DateTime?     @db.Timestamptz(3)
+  heartbeatToken  String?       @unique
+  lastHeartbeatAt DateTime?     @db.Timestamptz(3)
   // Lowest warning threshold (days) already sent for the current certificate.
   sslWarnLevel    Int?
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)

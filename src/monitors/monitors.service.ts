@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { randomBytes } from "node:crypto";
 import type { AuthUser } from "../auth/auth.service.js";
 import { ChecksScheduler } from "../checks/checks.scheduler.js";
 import { assertPublicUrl, UrlNotAllowedError } from "../checks/url-guard.js";
@@ -45,16 +46,27 @@ export class MonitorsService {
 
   async create(user: AuthUser, dto: CreateMonitorDto) {
     if (!user.verified) throw new ForbiddenException("Verify your email before adding monitors");
-    await this.checkUrl(dto.url);
-    const monitor = await this.prisma.monitor.create({ data: { ...dto, userId: user.id } });
+    const heartbeat = dto.type === "HEARTBEAT";
+    if (!heartbeat) await this.checkUrl(dto.url ?? "");
+    const monitor = await this.prisma.monitor.create({
+      data: {
+        ...dto,
+        url: heartbeat ? "" : dto.url!,
+        keyword: heartbeat ? null : dto.keyword,
+        heartbeatToken: heartbeat ? randomBytes(24).toString("base64url") : null,
+        userId: user.id,
+      },
+    });
     await this.scheduler.schedule(monitor);
     return (await this.withStats([monitor]))[0];
   }
 
   async update(user: AuthUser, id: string, dto: UpdateMonitorDto) {
     const current = await this.find(user, id);
-    if (dto.url !== undefined) await this.checkUrl(dto.url);
-    const monitor = await this.prisma.monitor.update({ where: { id }, data: dto });
+    // Heartbeat monitors have no address or keyword to change.
+    const data = current.type === "HEARTBEAT" ? { ...dto, url: undefined, keyword: undefined } : dto;
+    if (data.url !== undefined) await this.checkUrl(data.url);
+    const monitor = await this.prisma.monitor.update({ where: { id }, data });
     const changed = monitor.url !== current.url || monitor.intervalSeconds !== current.intervalSeconds;
     if (changed && monitor.status !== "PAUSED") await this.scheduler.schedule(monitor);
     return (await this.withStats([monitor]))[0];
@@ -85,10 +97,24 @@ export class MonitorsService {
     if (current.status !== "PAUSED") throw new ConflictException("Monitor is not paused");
     const monitor = await this.prisma.monitor.update({
       where: { id },
-      data: { status: "PENDING", failureCount: 0 },
+      // A resumed heartbeat monitor gets a fresh grace period.
+      data: {
+        status: "PENDING",
+        failureCount: 0,
+        ...(current.type === "HEARTBEAT" && { lastHeartbeatAt: new Date() }),
+      },
     });
     await this.scheduler.schedule(monitor);
     return (await this.withStats([monitor]))[0];
+  }
+
+  // Called by the monitored job itself, so there is no login: the token is the secret.
+  async heartbeat(token: string) {
+    const monitor = await this.prisma.monitor.findUnique({ where: { heartbeatToken: token } });
+    if (!monitor) throw new NotFoundException("Unknown heartbeat");
+    if (monitor.status !== "PAUSED") {
+      await this.prisma.monitor.update({ where: { id: monitor.id }, data: { lastHeartbeatAt: new Date() } });
+    }
   }
 
   // Average phase times per hour over the last 24 hours, successful checks only.

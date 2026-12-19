@@ -8,7 +8,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health`, `/api/auth/*`, `/api/monitors` (CRUD, pause, resume, timings, incidents) and `/api/alerts/webhook` |
+| NestJS API | `/api/health`, `/api/auth/*`, `/api/monitors` (CRUD, pause, resume, timings, incidents) and `/api/alerts/webhook` and the public `/api/heartbeat/:token` |
 | Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
@@ -16,6 +16,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
+| Heartbeat monitors | A cron job or script calls a private ping address; down if it goes quiet for 1.5 intervals |
 | Keyword checks | Optional text the page must contain (case-insensitive, first 1 MB) |
 | SSL | Daily expiry check; warning emails (and webhook) at 14 and 3 days before expiry |
 | Retention | Raw checks kept 30 days, then rolled up into hourly rows by a daily worker job |
@@ -133,4 +134,4 @@ client/src/
 4. ~~Incidents and down/recovery emails~~
 5. ~~Connect the incident list to the API and remove the last sample data~~
 
-Later: domain expiry warnings, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages.
+Later: domain expiry warnings, TCP and ping checks, maintenance windows, public status pages.

@@ -5,7 +5,7 @@ import type { Queue } from "bullmq";
 export const CHECKS_QUEUE = "checks";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Schedulable = { id: string; url: string; intervalSeconds: number };
+type Schedulable = { id: string; type: string; url: string; intervalSeconds: number };
 
 const monitorKey = (id: string) => `monitor-${id}`;
 const sslKey = (id: string) => `ssl-${id}`;
@@ -16,7 +16,7 @@ const MAINTENANCE_KEY = "maintenance";
 export class ChecksScheduler {
   constructor(@InjectQueue(CHECKS_QUEUE) private readonly queue: Queue) {}
 
-  async schedule({ id, url, intervalSeconds }: Schedulable) {
+  async schedule({ id, type, url, intervalSeconds }: Schedulable) {
     const template = (name: string) => ({
       name,
       data: { monitorId: id },
@@ -27,7 +27,7 @@ export class ChecksScheduler {
       { every: intervalSeconds * 1000 },
       template("check"),
     );
-    if (url.startsWith("https:")) {
+    if (type === "HTTP" && url.startsWith("https:")) {
       await this.queue.upsertJobScheduler(sslKey(id), { every: DAY_MS }, template("ssl"));
     } else {
       await this.queue.removeJobScheduler(sslKey(id));

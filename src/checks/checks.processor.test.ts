@@ -36,6 +36,11 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
     timeoutMs: 1000,
     status: "PENDING",
     failureCount: 0,
+    type: "HTTP",
+    keyword: null as string | null,
+    intervalSeconds: 60,
+    createdAt: new Date(),
+    lastHeartbeatAt: null as Date | null,
     sslExpiresAt: null as Date | null,
     sslWarnLevel: null as number | null,
     user: { email: "me@example.test", emailVerifiedAt: options.verified === false ? null : new Date(),
@@ -91,7 +96,7 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
     probeMock.mockResolvedValueOnce(result);
     await processor.process({ name: "check", data: { monitorId: "m1" } } as Job);
   };
-  return { monitor, incidents, checks, sent, run, runSsl, scheduler };
+  return { monitor, incidents, checks, sent, run, runSsl, scheduler, processor };
 }
 
 beforeEach(() => {
@@ -236,6 +241,26 @@ describe("SSL expiry", () => {
     await t.runSsl(inDays(2));
     expect(t.sent).toHaveLength(0);
     expect(t.monitor.sslWarnLevel).toBeNull();
+  });
+});
+
+describe("heartbeat monitors", () => {
+  it("counts a missing heartbeat as a failed check and never probes", async () => {
+    const t = setup();
+    t.monitor.type = "HEARTBEAT";
+    t.monitor.lastHeartbeatAt = new Date(Date.now() - 60 * 60_000);
+    for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.processor.process({ name: "check", data: { monitorId: "m1" } } as Job);
+    expect(probeMock).not.toHaveBeenCalled();
+    expect(t.incidents).toHaveLength(1);
+    expect(t.incidents[0].cause).toContain("No heartbeat for");
+  });
+
+  it("stays up while pings keep arriving", async () => {
+    const t = setup();
+    t.monitor.type = "HEARTBEAT";
+    t.monitor.lastHeartbeatAt = new Date();
+    await t.processor.process({ name: "check", data: { monitorId: "m1" } } as Job);
+    expect(t.monitor.status).toBe("UP");
   });
 });
 

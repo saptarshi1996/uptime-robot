@@ -9,7 +9,8 @@ import { PrismaService } from "../prisma/prisma.service.js";
 import { downEmail, recoveryEmail, sslEmail } from "./alert-emails.js";
 import { CHECKS_QUEUE, ChecksScheduler } from "./checks.scheduler.js";
 import { rollUpOldChecks } from "./retention.js";
-import { probe, type ProbeResult } from "./probe.js";
+import type { ProbeResult } from "./probe.js";
+import { runCheck } from "./run-check.js";
 import { sslExpiry } from "./ssl.js";
 import { certificateRenewed, daysUntil, sslWarningLevel } from "./ssl-warning.js";
 import { assertPublicUrl } from "./url-guard.js";
@@ -38,7 +39,7 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
   async onApplicationBootstrap() {
     const monitors = await this.prisma.monitor.findMany({
       where: { status: { not: "PAUSED" } },
-      select: { id: true, url: true, intervalSeconds: true },
+      select: { id: true, type: true, url: true, intervalSeconds: true },
     });
     await this.scheduler.syncAll(monitors);
     this.logger.log(`Scheduled ${monitors.length} monitors`);
@@ -66,7 +67,7 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
       return;
     }
 
-    const result = await probe(monitor.url, monitor.timeoutMs, monitor.keyword);
+    const result = await runCheck(monitor);
     await this.record(monitor, result);
   }
 
