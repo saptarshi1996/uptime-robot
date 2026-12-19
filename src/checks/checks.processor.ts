@@ -6,11 +6,12 @@ import { sendWebhook } from "../alerts/webhook.js";
 import type { Env } from "../config.js";
 import { MailService } from "../mail/mail.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { downEmail, recoveryEmail } from "./alert-emails.js";
+import { downEmail, recoveryEmail, sslEmail } from "./alert-emails.js";
 import { CHECKS_QUEUE, ChecksScheduler } from "./checks.scheduler.js";
 import { rollUpOldChecks } from "./retention.js";
 import { probe, type ProbeResult } from "./probe.js";
 import { sslExpiry } from "./ssl.js";
+import { certificateRenewed, daysUntil, sslWarningLevel } from "./ssl-warning.js";
 import { assertPublicUrl } from "./url-guard.js";
 
 // Consecutive failures before a monitor is marked DOWN.
@@ -61,13 +62,36 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
     if (monitor.status === "PAUSED") return;
 
     if (job.name === "ssl") {
-      const sslExpiresAt = await sslExpiry(await assertPublicUrl(monitor.url));
-      await this.prisma.monitor.update({ where: { id: monitor.id }, data: { sslExpiresAt } });
+      await this.checkCertificate(monitor);
       return;
     }
 
     const result = await probe(monitor.url, monitor.timeoutMs);
     await this.record(monitor, result);
+  }
+
+  // Stores the expiry date and sends a warning at each threshold, once per certificate.
+  private async checkCertificate(monitor: Target & { sslExpiresAt: Date | null; sslWarnLevel: number | null }) {
+    const expiresAt = await sslExpiry(await assertPublicUrl(monitor.url));
+    let level = certificateRenewed(monitor.sslExpiresAt, expiresAt) ? null : monitor.sslWarnLevel;
+    if (expiresAt) {
+      const daysLeft = daysUntil(expiresAt, new Date());
+      const due = sslWarningLevel(daysLeft, level);
+      if (due !== null) {
+        const email = sslEmail(
+          monitor.user.email,
+          monitor,
+          expiresAt,
+          daysLeft,
+          this.config.get("APP_URL", { infer: true }),
+        );
+        if (await this.alert(monitor.user, email)) level = due;
+      }
+    }
+    await this.prisma.monitor.update({
+      where: { id: monitor.id },
+      data: { sslExpiresAt: expiresAt, sslWarnLevel: level },
+    });
   }
 
   private async record(monitor: Target, result: ProbeResult) {
@@ -135,19 +159,21 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
   }
 
   // Unverified accounts get no alerts. A delivery failure must not fail the check.
-  private async alert(owner: Owner, email: Parameters<MailService["send"]>[0]) {
-    if (!owner.emailVerifiedAt) return;
+  private async alert(owner: Owner, email: Parameters<MailService["send"]>[0]): Promise<boolean> {
+    if (!owner.emailVerifiedAt) return false;
     try {
       await this.mail.send(email);
     } catch (error) {
       this.logger.error(`Could not queue alert email: ${(error as Error).message}`);
     }
-    if (!owner.alertWebhookUrl) return;
-    try {
-      await sendWebhook(owner.alertWebhookUrl, `${email.subject}\n${email.text}`);
-    } catch (error) {
-      this.logger.error(`Could not deliver webhook alert: ${(error as Error).message}`);
+    if (owner.alertWebhookUrl) {
+      try {
+        await sendWebhook(owner.alertWebhookUrl, `${email.subject}\n${email.text}`);
+      } catch (error) {
+        this.logger.error(`Could not deliver webhook alert: ${(error as Error).message}`);
+      }
     }
+    return true;
   }
 
   @OnWorkerEvent("ready")

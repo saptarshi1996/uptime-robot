@@ -62,6 +62,8 @@ model Monitor {
   status          MonitorStatus @default(PENDING)
   failureCount    Int           @default(0)
   sslExpiresAt    DateTime?     @db.Timestamptz(3)
+  // Lowest warning threshold (days) already sent for the current certificate.
+  sslWarnLevel    Int?
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   checks          Check[]
   checkHourly     CheckHourly[]

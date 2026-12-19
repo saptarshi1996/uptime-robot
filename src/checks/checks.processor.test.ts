@@ -6,7 +6,10 @@ import type { ProbeResult } from "./probe.js";
 const probeMock = vi.hoisted(() => vi.fn());
 const webhookMock = vi.hoisted(() => vi.fn());
 vi.mock("./probe.js", () => ({ probe: probeMock }));
+const sslMock = vi.hoisted(() => vi.fn());
 vi.mock("../alerts/webhook.js", () => ({ sendWebhook: webhookMock }));
+vi.mock("./ssl.js", () => ({ sslExpiry: sslMock }));
+vi.mock("./url-guard.js", () => ({ assertPublicUrl: async (url: string) => new URL(url) }));
 
 const UP: ProbeResult = {
   up: true,
@@ -33,6 +36,8 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
     timeoutMs: 1000,
     status: "PENDING",
     failureCount: 0,
+    sslExpiresAt: null as Date | null,
+    sslWarnLevel: null as number | null,
     user: { email: "me@example.test", emailVerifiedAt: options.verified === false ? null : new Date(),
       alertWebhookUrl: options.webhook ?? null,
     },
@@ -43,6 +48,10 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
   const prisma = {
     monitor: {
       findUnique: async () => ({ ...monitor }),
+      update: async ({ data }: { data: { sslExpiresAt: Date | null; sslWarnLevel: number | null } }) => {
+        monitor.sslExpiresAt = data.sslExpiresAt;
+        monitor.sslWarnLevel = data.sslWarnLevel;
+      },
       updateMany: async ({ where, data }: { where: Where; data: Data }) => {
         if (where.status?.not === monitor.status) return { count: 0 };
         if (where.failureCount && monitor.failureCount < where.failureCount.gte) return { count: 0 };
@@ -74,16 +83,21 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
   const scheduler = { unschedule: vi.fn(), syncAll: vi.fn() };
 
   const processor = new ChecksProcessor(prisma as never, scheduler as never, mail as never, config as never);
+  const runSsl = async (expiresAt: Date) => {
+    sslMock.mockResolvedValueOnce(expiresAt);
+    await processor.process({ name: "ssl", data: { monitorId: "m1" } } as Job);
+  };
   const run = async (result: ProbeResult) => {
     probeMock.mockResolvedValueOnce(result);
     await processor.process({ name: "check", data: { monitorId: "m1" } } as Job);
   };
-  return { monitor, incidents, checks, sent, run, scheduler };
+  return { monitor, incidents, checks, sent, run, runSsl, scheduler };
 }
 
 beforeEach(() => {
   probeMock.mockReset();
   webhookMock.mockReset();
+  sslMock.mockReset();
 });
 
 describe("check results", () => {
@@ -184,6 +198,44 @@ describe("webhook alerts", () => {
     for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.run(DOWN);
     expect(t.incidents).toHaveLength(1);
     expect(t.sent.map((e) => e.subject)).toEqual(["Down: Site"]);
+  });
+});
+
+describe("SSL expiry", () => {
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000 + 60_000);
+
+  it("stores the expiry date without warning when far away", async () => {
+    const t = setup();
+    await t.runSsl(inDays(90));
+    expect(t.monitor.sslExpiresAt).not.toBeNull();
+    expect(t.sent).toHaveLength(0);
+  });
+
+  it("warns once at 14 days and once at 3 days", async () => {
+    const t = setup();
+    await t.runSsl(inDays(13));
+    await t.runSsl(inDays(12));
+    expect(t.sent.map((e) => e.subject)).toEqual(["SSL certificate expiring: Site"]);
+    expect(t.monitor.sslWarnLevel).toBe(14);
+    await t.runSsl(inDays(2));
+    expect(t.sent).toHaveLength(2);
+    expect(t.monitor.sslWarnLevel).toBe(3);
+  });
+
+  it("warns again for a renewed certificate that later nears expiry", async () => {
+    const t = setup();
+    await t.runSsl(inDays(2));
+    await t.runSsl(inDays(90));
+    expect(t.monitor.sslWarnLevel).toBeNull();
+    await t.runSsl(inDays(10));
+    expect(t.sent).toHaveLength(2);
+  });
+
+  it("does not mark a warning as sent for an unverified owner", async () => {
+    const t = setup({ verified: false });
+    await t.runSsl(inDays(2));
+    expect(t.sent).toHaveLength(0);
+    expect(t.monitor.sslWarnLevel).toBeNull();
   });
 });
 

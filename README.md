@@ -16,6 +16,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
+| SSL | Daily expiry check; warning emails (and webhook) at 14 and 3 days before expiry |
 | Retention | Raw checks kept 30 days, then rolled up into hourly rows by a daily worker job |
 | Incidents, alerts | Incident opens on DOWN and closes on recovery; down and recovery emails, plus an optional Slack or Discord webhook, to verified owners |
 
@@ -131,4 +132,4 @@ client/src/
 4. ~~Incidents and down/recovery emails~~
 5. ~~Connect the incident list to the API and remove the last sample data~~
 
-Later: SSL and domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages.
+Later: domain expiry warnings, keyword checks, heartbeat monitors, TCP and ping checks, maintenance windows, public status pages.

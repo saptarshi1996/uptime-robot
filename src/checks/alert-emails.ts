@@ -51,3 +51,25 @@ export function recoveryEmail(
     ].join("\n"),
   };
 }
+
+export function sslEmail(
+  to: string,
+  monitor: AlertMonitor,
+  expiresAt: Date,
+  daysLeft: number,
+  appUrl: string,
+): Email {
+  const when = daysLeft < 0 ? "has expired" : `expires in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
+  return {
+    to,
+    subject: `SSL certificate ${daysLeft < 0 ? "expired" : "expiring"}: ${monitor.name}`,
+    text: [
+      `The SSL certificate for ${monitor.name} ${when}.`,
+      "",
+      `URL: ${monitor.url}`,
+      `Expires: ${expiresAt.toUTCString()}`,
+      "",
+      `Details: ${link(appUrl, monitor)}`,
+    ].join("\n"),
+  };
+}
