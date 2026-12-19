@@ -27,15 +27,16 @@ enum MonitorType {
 }
 
 model User {
-  id              String    @id @default(uuid())
-  email           String    @unique
+  id              String      @id @default(uuid())
+  email           String      @unique
   passwordHash    String
-  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  emailVerifiedAt DateTime?   @db.Timestamptz(3)
   alertWebhookUrl String?
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
   tokens          Token[]
   sessions        Session[]
   monitors        Monitor[]
+  statusPage      StatusPage?
 }
 
 model Session {
@@ -59,29 +60,31 @@ model Token {
 }
 
 model Monitor {
-  id              String        @id @default(uuid())
+  id              String              @id @default(uuid())
   userId          String
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   name            String
-  type            MonitorType   @default(HTTP)
+  type            MonitorType         @default(HTTP)
   // What to check: a URL for HTTP, host:port for TCP, a host for PING.
   // Empty for heartbeat monitors, which are pinged instead.
   url             String
-  intervalSeconds Int           @default(60)
-  timeoutMs       Int           @default(10000)
+  intervalSeconds Int                 @default(60)
+  timeoutMs       Int                 @default(10000)
   // When set, a response only counts as up if the page contains this text.
   keyword         String?
-  status          MonitorStatus @default(PENDING)
-  failureCount    Int           @default(0)
-  sslExpiresAt    DateTime?     @db.Timestamptz(3)
-  heartbeatToken  String?       @unique
-  lastHeartbeatAt DateTime?     @db.Timestamptz(3)
+  status          MonitorStatus       @default(PENDING)
+  failureCount    Int                 @default(0)
+  sslExpiresAt    DateTime?           @db.Timestamptz(3)
+  heartbeatToken  String?             @unique
+  lastHeartbeatAt DateTime?           @db.Timestamptz(3)
   // Lowest warning threshold (days) already sent for the current certificate.
   sslWarnLevel    Int?
-  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
   checks          Check[]
   checkHourly     CheckHourly[]
   incidents       Incident[]
+  maintenance     MaintenanceWindow[]
+  statusPages     StatusPageMonitor[]
 
   @@index([userId])
 }
@@ -130,4 +133,37 @@ model Incident {
   cause      String?
 
   @@index([monitorId, startedAt])
+}
+
+// While a window is active, failed checks do not count towards DOWN or alerts.
+model MaintenanceWindow {
+  id        String   @id @default(uuid())
+  monitorId String
+  monitor   Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  startsAt  DateTime @db.Timestamptz(3)
+  endsAt    DateTime @db.Timestamptz(3)
+  note      String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([monitorId, endsAt])
+}
+
+// One public status page per user, at /status/<slug>.
+model StatusPage {
+  id        String              @id @default(uuid())
+  userId    String              @unique
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug      String              @unique
+  title     String
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  monitors  StatusPageMonitor[]
+}
+
+model StatusPageMonitor {
+  pageId    String
+  page      StatusPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  monitorId String
+  monitor   Monitor    @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@id([pageId, monitorId])
 }

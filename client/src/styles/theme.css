@@ -218,6 +218,9 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; word-brea
 .status.UP { color: #2dce89; }
 .status.DOWN { color: var(--err); }
 .status.PAUSED, .status.PENDING { color: var(--muted); }
+.status.MAINTENANCE { color: #fbb140; }
+.app.public { grid-template-columns: minmax(0, 1fr); }
+.public .content { max-width: 880px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 .empty { padding: 40px 24px; text-align: center; color: var(--muted); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 12px 24px; border-bottom: 1px solid var(--line); }
@@ -255,3 +258,8 @@ tbody tr:last-child td { border-bottom: 0; }
 
 .link-btn { padding: 0; border: 0; background: none; box-shadow: none; color: #fff; font: inherit; text-decoration: underline; cursor: pointer; }
 .link-btn:hover { border: 0; background: none; transform: none; }
+
+.checks { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 14px; padding: 8px 14px 12px; }
+.checks legend { font-weight: 600; padding: 0 6px; }
+.check-row { display: block; padding: 4px 0; font-weight: 400; }
+.status-row { grid-template-columns: minmax(0, 1fr) 160px 120px; }

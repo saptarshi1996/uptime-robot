@@ -111,6 +111,8 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
       if (count > 0) await this.recover(monitor);
       return;
     }
+    // Planned downtime: the failed check is kept, but it counts towards nothing.
+    if (await this.underMaintenance(monitor.id)) return;
     await this.prisma.monitor.updateMany({
       where: active,
       data: { failureCount: { increment: 1 } },
@@ -120,6 +122,15 @@ export class ChecksProcessor extends WorkerHost implements OnApplicationBootstra
       data: { status: "DOWN" },
     });
     if (count > 0 && monitor.status !== "DOWN") await this.openIncident(monitor, result.error);
+  }
+
+  private async underMaintenance(monitorId: string) {
+    const now = new Date();
+    const window = await this.prisma.maintenanceWindow.findFirst({
+      where: { monitorId, startsAt: { lte: now }, endsAt: { gt: now } },
+      select: { id: true },
+    });
+    return window !== null;
   }
 
   // The partial unique index allows one open incident per monitor, so a

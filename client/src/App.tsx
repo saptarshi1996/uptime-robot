@@ -3,12 +3,14 @@ import { Shell } from './components/Shell'
 import { CheckEmail, ForgotPassword, Login, Register, ResetPassword, Verify } from './pages/Auth'
 import { MonitorDetail } from './pages/MonitorDetail'
 import { Monitors } from './pages/Monitors'
+import { PublicStatus } from './pages/PublicStatus'
 import { Settings } from './pages/Settings'
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/status/:slug" element={<PublicStatus />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/check-email" element={<CheckEmail />} />

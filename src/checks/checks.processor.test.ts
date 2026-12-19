@@ -49,6 +49,7 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
   };
   const incidents: { id: string; startedAt: Date; resolvedAt: Date | null; cause: string | null }[] = [];
   const checks: unknown[] = [];
+  const maintenance = { active: false };
 
   const prisma = {
     monitor: {
@@ -66,6 +67,7 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
         return { count: 1 };
       },
     },
+    maintenanceWindow: { findFirst: async () => (maintenance.active ? { id: "w1" } : null) },
     check: { create: async ({ data }: { data: unknown }) => void checks.push(data) },
     incident: {
       create: async ({ data }: { data: { cause: string | null } }) => {
@@ -96,7 +98,7 @@ function setup(options: { verified?: boolean; webhook?: string } = {}) {
     probeMock.mockResolvedValueOnce(result);
     await processor.process({ name: "check", data: { monitorId: "m1" } } as Job);
   };
-  return { monitor, incidents, checks, sent, run, runSsl, scheduler, processor };
+  return { monitor, incidents, checks, sent, run, runSsl, scheduler, processor, maintenance };
 }
 
 beforeEach(() => {
@@ -260,6 +262,36 @@ describe("heartbeat monitors", () => {
     t.monitor.type = "HEARTBEAT";
     t.monitor.lastHeartbeatAt = new Date();
     await t.processor.process({ name: "check", data: { monitorId: "m1" } } as Job);
+    expect(t.monitor.status).toBe("UP");
+  });
+});
+
+describe("maintenance windows", () => {
+  it("keeps failed checks but does not count them or open an incident", async () => {
+    const t = setup();
+    t.maintenance.active = true;
+    for (let i = 0; i < FAILURE_THRESHOLD + 2; i++) await t.run(DOWN);
+    expect(t.checks).toHaveLength(FAILURE_THRESHOLD + 2);
+    expect(t.monitor.failureCount).toBe(0);
+    expect(t.monitor.status).toBe("PENDING");
+    expect(t.incidents).toHaveLength(0);
+    expect(t.sent).toHaveLength(0);
+  });
+
+  it("counts failures normally once the window is over", async () => {
+    const t = setup();
+    t.maintenance.active = true;
+    await t.run(DOWN);
+    await t.run(DOWN);
+    t.maintenance.active = false;
+    for (let i = 0; i < FAILURE_THRESHOLD; i++) await t.run(DOWN);
+    expect(t.incidents).toHaveLength(1);
+  });
+
+  it("still marks a monitor UP when it recovers during a window", async () => {
+    const t = setup();
+    t.maintenance.active = true;
+    await t.run(UP);
     expect(t.monitor.status).toBe("UP");
   });
 });

@@ -12,9 +12,8 @@ import { parsePingTarget, parseTcpTarget } from "../checks/target.js";
 import { assertPublicUrl, resolvePublic, UrlNotAllowedError } from "../checks/url-guard.js";
 import type { Monitor } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { DAY_MS, inMaintenance, uptimeByMonitor } from "./monitor-stats.js";
 import type { CreateMonitorDto, UpdateMonitorDto } from "./monitors.dto.js";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Row = {
   hour: Date;
@@ -164,16 +163,13 @@ export class MonitorsService {
     return monitor;
   }
 
-  // Adds 24-hour uptime (percent, null before any check) and the latest latency.
+  // Adds 24-hour uptime (percent, null before any check), the latest latency
+  // and whether a maintenance window is active.
   private async withStats(monitors: Monitor[]) {
     const ids = monitors.map((monitor) => monitor.id);
-    const since = new Date(Date.now() - DAY_MS);
-    const [counts, latest] = await Promise.all([
-      this.prisma.check.groupBy({
-        by: ["monitorId", "up"],
-        where: { monitorId: { in: ids }, checkedAt: { gte: since } },
-        _count: { _all: true },
-      }),
+    const [uptime, maintenance, latest] = await Promise.all([
+      uptimeByMonitor(this.prisma, ids),
+      inMaintenance(this.prisma, ids),
       Promise.all(
         ids.map((monitorId) =>
           this.prisma.check.findFirst({
@@ -184,17 +180,12 @@ export class MonitorsService {
         ),
       ),
     ]);
-    return monitors.map((monitor, index) => {
-      const mine = counts.filter((row) => row.monitorId === monitor.id);
-      const total = mine.reduce((sum, row) => sum + row._count._all, 0);
-      const up = mine.find((row) => row.up)?._count._all ?? 0;
-      const last = latest[index];
-      return {
-        ...monitor,
-        uptime: total === 0 ? null : Math.round((up / total) * 1000) / 10,
-        latencyMs: last?.up ? last.totalMs : null,
-      };
-    });
+    return monitors.map((monitor, index) => ({
+      ...monitor,
+      uptime: uptime.get(monitor.id) ?? null,
+      latencyMs: latest[index]?.up ? latest[index].totalMs : null,
+      inMaintenance: maintenance.has(monitor.id),
+    }));
   }
 
   // The address means a URL, host:port or host depending on the type.

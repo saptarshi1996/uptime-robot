@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { alerts, type WebhookKind } from '../api/alerts'
 import type { User } from '../api/auth'
+import { StatusPageSettings } from '../components/StatusPageSettings'
 
 const names = { slack: 'Slack', discord: 'Discord' }
 
@@ -81,6 +82,7 @@ export function Settings() {
         <p className="hint">The address is kept private and is never shown again after saving.</p>
         {message && <p className={failed ? 'hint err' : 'hint'} role={failed ? 'alert' : 'status'}>{message}</p>}
       </section>
+      <StatusPageSettings />
     </>
   )
 }

@@ -8,7 +8,7 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 
 | Part | State |
 |---|---|
-| NestJS API | `/api/health`, `/api/auth/*`, `/api/monitors` (CRUD, pause, resume, timings, incidents) and `/api/alerts/webhook` and the public `/api/heartbeat/:token` |
+| NestJS API | `/api/health`, `/api/auth/*`, `/api/monitors` (CRUD, pause, resume, timings, incidents, maintenance), `/api/alerts/webhook`, `/api/status-page`, and the public `/api/heartbeat/:token` and `/api/status/:slug` |
 | Worker | Sends email; runs scheduled checks and daily SSL expiry checks |
 | Database | Prisma schema and first migration applied |
 | Docker Compose | Runs locally |
@@ -16,6 +16,8 @@ Early. Monitors are checked on a schedule, with incidents and down/recovery emai
 | Auth | Register, verify, log in, log out, password reset |
 | Monitors | API done: URL validation (SSRF), one scheduler per monitor, pause and resume |
 | Checks | `got` probe with DNS, TCP, TLS, first byte and download timings; DOWN after 3 failures |
+| Maintenance windows | Planned windows per monitor: failed checks are kept but never count towards DOWN or alerts |
+| Status page | One public page per user at `/status/<address>`: chosen monitors' names, state and 24h uptime, plus recent incident times; no addresses or errors |
 | TCP and ping checks | TCP connects to host:port with DNS and connect timings; ping uses the system `ping` command (IPv4 only, installed in the Docker image) |
 | Heartbeat monitors | A cron job or script calls a private ping address; down if it goes quiet for 1.5 intervals |
 | Keyword checks | Optional text the page must contain (case-insensitive, first 1 MB) |
@@ -116,6 +118,7 @@ src/                 backend
   checks/            scheduler, probe, SSL expiry, queue processor, URL guard (SSRF)
   monitors/          monitors CRUD API
   alerts/            Slack and Discord webhook settings and delivery
+  status/            public status page
   prisma/            Prisma module and service
 prisma/              schema and migrations
 client/src/
@@ -135,4 +138,4 @@ client/src/
 4. ~~Incidents and down/recovery emails~~
 5. ~~Connect the incident list to the API and remove the last sample data~~
 
-Later: domain expiry warnings, maintenance windows, public status pages.
+Later: domain expiry warnings.

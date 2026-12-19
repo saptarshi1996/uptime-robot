@@ -23,11 +23,14 @@ export type Monitor = {
   // Percent over the last 24 hours, null before the first check.
   uptime: number | null
   latencyMs: number | null
+  inMaintenance: boolean
 }
 
 export type Timing = { hour: string; dns: number; tcp: number; tls: number; firstByte: number; download: number }
 
 export type Incident = { id: string; startedAt: string; resolvedAt: string | null; cause: string | null }
+
+export type MaintenanceWindow = { id: string; startsAt: string; endsAt: string; note: string | null }
 
 export type MonitorInput = { name: string; type?: MonitorType; url?: string; intervalSeconds: number; timeoutMs: number; keyword?: string }
 
@@ -36,6 +39,11 @@ export const monitors = {
   get: (id: string) => request<Monitor>(`monitors/${id}`),
   timings: (id: string) => request<Timing[]>(`monitors/${id}/timings`),
   incidents: (id: string) => request<Incident[]>(`monitors/${id}/incidents`),
+  maintenance: (id: string) => request<MaintenanceWindow[]>(`monitors/${id}/maintenance`),
+  addMaintenance: (id: string, window: { startsAt: string; endsAt: string; note: string }) =>
+    request<MaintenanceWindow>(`monitors/${id}/maintenance`, window),
+  removeMaintenance: (id: string, windowId: string) =>
+    request<null>(`monitors/${id}/maintenance/${windowId}`, undefined, 'DELETE'),
   create: (input: MonitorInput) => request<Monitor>('monitors', input),
   update: (id: string, input: MonitorInput) => request<Monitor>(`monitors/${id}`, input, 'PATCH'),
   pause: (id: string) => request<Monitor>(`monitors/${id}/pause`, {}),

@@ -17,6 +17,7 @@ function setup(monitor: { id: string; status: string; type?: string; heartbeatTo
       ),
       update: vi.fn(async ({ data }: { data: object }) => ({ ...monitor, url: "https://example.com", intervalSeconds: 60, ...data })),
     },
+    maintenanceWindow: { findMany: vi.fn(async () => []) },
     incident: { updateMany: vi.fn(async () => ({ count: 1 })) },
     check: { groupBy: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
     $transaction: vi.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),

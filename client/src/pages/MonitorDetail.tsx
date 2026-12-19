@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { monitors, typeLabels, usePolled } from '../api/monitors'
+import { MaintenancePanel } from '../components/MaintenancePanel'
 import { MonitorDialog } from '../components/MonitorDialog'
 import { PauseButton } from '../components/PauseButton'
 
@@ -76,7 +77,7 @@ export function MonitorDetail() {
       </div>
       {actionError && <p className="hint err" role="alert">{actionError}</p>}
       <div className="stats">
-        <div className="panel"><div className="stat-label">Status</div><div className="stat-value"><span className={`status ${monitor.status}`}>{monitor.status}</span></div></div>
+        <div className="panel"><div className="stat-label">Status</div><div className="stat-value"><span className={`status ${monitor.inMaintenance ? 'MAINTENANCE' : monitor.status}`}>{monitor.inMaintenance ? 'MAINTENANCE' : monitor.status}</span></div></div>
         <div className="panel"><div className="stat-label">Uptime 24h</div><div className="stat-value">{monitor.uptime === null ? '—' : `${monitor.uptime}%`}</div></div>
         <div className="panel"><div className="stat-label">Latency</div><div className="stat-value">{monitor.latencyMs === null ? '—' : `${monitor.latencyMs} ms`}</div></div>
         {monitor.type === 'HEARTBEAT' ? (
@@ -130,6 +131,7 @@ export function MonitorDetail() {
           </tbody>
         </table>
       </section>
+      <MaintenancePanel monitorId={monitor.id} onChange={() => void reload()} />
       <MonitorDialog ref={dialog} monitor={monitor} onSaved={() => void reload()} />
     </>
   )

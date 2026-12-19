@@ -8,6 +8,7 @@ import { HealthController } from "./health/health.controller.js";
 import { MonitorsModule } from "./monitors/monitors.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { QueueModule } from "./queue/queue.module.js";
+import { StatusModule } from "./status/status.module.js";
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { QueueModule } from "./queue/queue.module.js";
     AuthModule,
     MonitorsModule,
     AlertsModule,
+    StatusModule,
   ],
   controllers: [HealthController],
   providers: [
